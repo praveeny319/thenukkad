@@ -73,7 +73,7 @@
                   style="display:none;background:none;border:1px solid var(--border);
                          border-radius:100px;padding:0.15rem 0.55rem;
                          font-size:0.7rem;font-weight:600;color:var(--ink);
-                         cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;">
+                         cursor:pointer;font-family:var(--font-body);">
             ✏️ Edit
           </button>
         </div>
@@ -83,22 +83,22 @@
                   placeholder="Tell your story…"
                   style="display:none;width:100%;margin-top:0.5rem;
                          border:1px solid var(--border);border-radius:var(--radius);
-                         padding:0.6rem;font-family:'Plus Jakarta Sans',sans-serif;
+                         padding:0.6rem;font-family:var(--font-body);
                          font-size:0.88rem;color:var(--ink);resize:vertical;
                          box-sizing:border-box;"></textarea>
         <div id="sv-story-actions" style="display:none;gap:0.5rem;margin-top:0.5rem;">
           <button onclick="saveStory()"
-                  style="background:var(--ink);color:white;border:none;
+                  style="background:var(--inverse);color:var(--on-inverse);border:none;
                          border-radius:100px;padding:0.35rem 0.9rem;
                          font-size:0.78rem;font-weight:600;cursor:pointer;
-                         font-family:'Plus Jakarta Sans',sans-serif;">
+                         font-family:var(--font-body);">
             Save
           </button>
           <button onclick="cancelStoryEdit()"
                   style="background:none;border:1px solid var(--border);
                          border-radius:100px;padding:0.35rem 0.9rem;
                          font-size:0.78rem;font-weight:600;cursor:pointer;
-                         font-family:'Plus Jakarta Sans',sans-serif;color:var(--ink);">
+                         font-family:var(--font-body);color:var(--ink);">
             Cancel
           </button>
         </div>
@@ -109,7 +109,7 @@
     <div class="sv-section">
       <div class="sv-section-hdr">
         <div class="sv-section-title" id="sv-prod-title">Products</div>
-        <button id="sv-add-prod-btn" style="display:none;background:var(--ink);color:white;border:none;padding:0.4rem 0.9rem;border-radius:100px;font-size:0.76rem;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;" onclick="showAddProductModal()">＋ Add</button>
+        <button id="sv-add-prod-btn" style="display:none;background:var(--inverse);color:var(--on-inverse);border:none;padding:0.4rem 0.9rem;border-radius:100px;font-size:0.76rem;font-weight:600;cursor:pointer;font-family:var(--font-body);" onclick="showAddProductModal()">＋ Add</button>
       </div>
       <div class="sv-products-grid" id="sv-prod-grid"></div>
     </div>
