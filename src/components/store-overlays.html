@@ -19,8 +19,7 @@
                 justify-content:space-between;
                 margin-bottom:1rem;">
       <div>
-        <div style="font-family:'Cormorant Garamond',
-                    serif;font-size:1.2rem;
+        <div style="font-family:var(--font-display);font-size:1.2rem;
                     font-weight:700;color:var(--ink);">
           Story Card
         </div>
@@ -43,11 +42,10 @@
               onclick="switchStoryCardType('store')"
               style="flex:1;padding:0.5rem;
                      border-radius:8px;
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;font-size:0.78rem;
+                     font-family:var(--font-body);font-size:0.78rem;
                      font-weight:600;cursor:pointer;
                      border:1.5px solid var(--ink);
-                     background:var(--ink);color:white;
+                     background:var(--inverse);color:var(--on-inverse);
                      transition:all 0.2s;">
         🏪 Store Card
       </button>
@@ -55,11 +53,10 @@
               onclick="switchStoryCardType('product')"
               style="flex:1;padding:0.5rem;
                      border-radius:8px;
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;font-size:0.78rem;
+                     font-family:var(--font-body);font-size:0.78rem;
                      font-weight:600;cursor:pointer;
                      border:1.5px solid var(--border);
-                     background:white;
+                     background:var(--surface);
                      color:var(--ink-mid);
                      transition:all 0.2s;">
         🛍️ Product Card
@@ -79,9 +76,8 @@
               style="width:100%;padding:0.6rem 0.8rem;
                      border:1.5px solid var(--border);
                      border-radius:8px;
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;font-size:0.84rem;
-                     color:var(--ink);background:white;
+                     font-family:var(--font-body);font-size:0.84rem;
+                     color:var(--ink);background:var(--surface);
                      outline:none;">
       </select>
     </div>
@@ -102,8 +98,7 @@
                   justify-content:center;
                   background:rgba(0,0,0,0.4);
                   color:white;font-size:0.84rem;
-                  font-family:'Plus Jakarta Sans',
-                  sans-serif;">
+                  font-family:var(--font-body);">
         Generating...
       </div>
     </div>
@@ -117,12 +112,11 @@
     <!-- Action buttons -->
     <div style="display:flex;gap:0.6rem;">
       <button onclick="downloadStoryCard()"
-              style="flex:1;background:var(--ink);
-                     color:white;border:none;
+              style="flex:1;background:var(--inverse);
+                     color:var(--on-inverse);border:none;
                      padding:0.85rem;
                      border-radius:var(--radius-sm);
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;font-size:0.86rem;
+                     font-family:var(--font-body);font-size:0.86rem;
                      font-weight:700;cursor:pointer;
                      transition:all 0.2s;
                      display:flex;align-items:center;
@@ -130,13 +124,12 @@
         ⬇️ Download
       </button>
       <button onclick="copyStoreLink()"
-              style="background:white;
+              style="background:var(--surface);
                      color:var(--ink-mid);
                      border:1.5px solid var(--border);
                      padding:0.85rem 1rem;
                      border-radius:var(--radius-sm);
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;font-size:0.86rem;
+                     font-family:var(--font-body);font-size:0.86rem;
                      font-weight:600;cursor:pointer;
                      transition:all 0.2s;
                      white-space:nowrap;">
@@ -190,8 +183,7 @@
       </div>
       <div style="font-size:0.84rem;
                   color:var(--ink-light);
-                  font-family:'Plus Jakarta Sans',
-                  sans-serif;margin-bottom:0.5rem;"
+                  font-family:var(--font-body);margin-bottom:0.5rem;"
            id="pd-sub-desc"></div>
     </div>
 
@@ -337,8 +329,7 @@
                     color:var(--ink-mid);font-size:0.78rem;
                     font-weight:600;padding:0.55rem 1rem;
                     border-radius:100px;cursor:pointer;
-                    font-family:'Plus Jakarta Sans',
-                    sans-serif;transition:all 0.2s;
+                    font-family:var(--font-body);transition:all 0.2s;
                     margin-bottom:0.8rem;">
         📷 Change main photo
       </label>
@@ -379,8 +370,7 @@
                      font-size:0.82rem;
                      font-weight:600;
                      cursor:pointer;
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;
+                     font-family:var(--font-body);
                      color:var(--ink-mid);
                      transition:all 0.2s;">
         👁 Hide product
@@ -393,8 +383,7 @@
                      font-size:0.82rem;
                      font-weight:600;
                      cursor:pointer;
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;
+                     font-family:var(--font-body);
                      color:#cc3333;
                      transition:all 0.2s;">
         🗑 Delete
@@ -420,8 +409,7 @@
     <div style="display:flex;align-items:center;
                 justify-content:space-between;
                 margin-bottom:0.4rem;">
-      <div style="font-family:'Cormorant Garamond',
-                  serif;font-size:1.3rem;
+      <div style="font-family:var(--font-display);font-size:1.3rem;
                   font-weight:700;color:var(--ink);">
         Cover wall
       </div>
@@ -450,23 +438,21 @@
                 margin-top:0.8rem;">
       <button onclick="saveCoverPhotos()"
               id="cover-save-btn"
-              style="flex:1;background:var(--ink);
-                     color:white;border:none;
+              style="flex:1;background:var(--inverse);
+                     color:var(--on-inverse);border:none;
                      padding:0.85rem;
                      border-radius:var(--radius-sm);
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;font-size:0.86rem;
+                     font-family:var(--font-body);font-size:0.86rem;
                      font-weight:700;cursor:pointer;">
         Save cover
       </button>
       <button onclick="resetCoverPhotos()"
-              style="background:white;
+              style="background:var(--surface);
                      border:1.5px solid var(--border);
                      color:var(--ink-mid);
                      padding:0.85rem 1rem;
                      border-radius:var(--radius-sm);
-                     font-family:'Plus Jakarta Sans',
-                     sans-serif;font-size:0.86rem;
+                     font-family:var(--font-body);font-size:0.86rem;
                      font-weight:600;cursor:pointer;">
         Reset
       </button>

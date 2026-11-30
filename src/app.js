@@ -182,8 +182,43 @@ let productImageFiles = {}; // { prodId: File }
 // ═══════════════════════════════════
 // INIT
 // ═══════════════════════════════════
+// Landing page sample-store cards: fetch logo + name once, never blocks render
+async function loadSampleStoreCards() {
+  try {
+    const rows = await proxyFetch(
+      '/rest/v1/stores?handle=in.(hotheadz,eatfit)' +
+      '&select=handle,brand_name,logo_url');
+    if (!Array.isArray(rows)) return;
+    rows.forEach(r => {
+      const card = document.querySelector(
+        '.lp-sample-card[data-handle="' + r.handle + '"]');
+      if (!card) return;
+      const nameEl = card.querySelector('.lp-sample-name');
+      const logoEl = card.querySelector('.lp-sample-logo');
+      if (r.brand_name) {
+        nameEl.textContent = r.brand_name;
+        if (!r.logo_url) logoEl.textContent =
+          r.brand_name.trim().charAt(0).toUpperCase();
+      }
+      if (r.logo_url) {
+        const img = new Image();
+        img.alt = r.brand_name || '';
+        img.onload = () => {
+          logoEl.textContent = '';
+          logoEl.appendChild(img);
+        };
+        img.src = safeUrl(r.logo_url)
+          .replace(/&amp;/g, '&').replace(/&#39;/g, '%27');
+      }
+    });
+  } catch (e) {
+    console.warn('Sample stores:', e);
+  }
+}
+
 const initializeApp = async () => {
   buildEmojiPicker();
+  loadSampleStoreCards();
 
   // Handle password reset redirect
   const urlParams = new URLSearchParams(window.location.search);
@@ -2261,19 +2296,19 @@ function switchStoryCardType(type) {
   const productSel = document.getElementById('sct-product-selector');
 
   if (type === 'store') {
-    storeBtn.style.background = 'var(--ink)';
-    storeBtn.style.color = 'white';
-    storeBtn.style.borderColor = 'var(--ink)';
-    productBtn.style.background = 'white';
+    storeBtn.style.background = 'var(--inverse)';
+    storeBtn.style.color = 'var(--on-inverse)';
+    storeBtn.style.borderColor = 'var(--inverse)';
+    productBtn.style.background = 'var(--surface)';
     productBtn.style.color = 'var(--ink-mid)';
     productBtn.style.borderColor = 'var(--border)';
     productSel.style.display = 'none';
     generateStoryCard();
   } else {
-    productBtn.style.background = 'var(--ink)';
-    productBtn.style.color = 'white';
-    productBtn.style.borderColor = 'var(--ink)';
-    storeBtn.style.background = 'white';
+    productBtn.style.background = 'var(--inverse)';
+    productBtn.style.color = 'var(--on-inverse)';
+    productBtn.style.borderColor = 'var(--inverse)';
+    storeBtn.style.background = 'var(--surface)';
     storeBtn.style.color = 'var(--ink-mid)';
     storeBtn.style.borderColor = 'var(--border)';
     productSel.style.display = 'block';
@@ -3498,8 +3533,7 @@ function renderCartItems() {
           ${item.qty > 1
             ? `<span style="font-size:0.72rem;
                color:var(--ink-light);
-               font-family:'Plus Jakarta Sans',
-               sans-serif;">
+               font-family:var(--font-body);">
                (₹${esc(item.product.price)} × ${item.qty})
                </span>`
             : ''}
@@ -4943,7 +4977,7 @@ function renderMyStores(storeWrap, myList) {
     }
     // Add logout button (only when logged in)
     if (currentAuthUser) {
-      storeWrap.innerHTML += `<button onclick="logOut()" style="width:100%;margin-top:1.2rem;background:none;border:1.5px solid var(--rose);color:var(--rose);padding:0.7rem;border-radius:var(--radius-sm);font-size:0.84rem;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;">Log Out</button>`;
+      storeWrap.innerHTML += `<button onclick="logOut()" style="width:100%;margin-top:1.2rem;background:none;border:1.5px solid var(--rose);color:var(--rose);padding:0.7rem;border-radius:var(--radius-sm);font-size:0.84rem;font-weight:600;cursor:pointer;font-family:var(--font-body);">Log Out</button>`;
     }
 }
 
