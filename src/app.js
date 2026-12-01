@@ -152,6 +152,13 @@ function cssUrl(u) {
 }
 
 // A JS string argument inside an onclick="..." attribute
+// "1599" → "₹1,599"; leaves non-numeric prices (e.g. "On request") as typed
+function fmtPrice(v) {
+  const n = Number(String(v ?? '').replace(/[,₹\s]/g, ''));
+  return String(v ?? '').trim() && !isNaN(n)
+    ? '₹' + n.toLocaleString('en-IN') : '₹' + (v ?? '');
+}
+
 function jsArg(v) {
   return esc(JSON.stringify(String(v ?? '')));
 }
@@ -400,6 +407,7 @@ window.addEventListener('popstate', (e) => {
   if (bn) bn.classList.add('on');
   document.getElementById('product-detail').classList.remove('open');
   document.getElementById('chat-fab').classList.remove('visible');
+  updateCartFab();
   closeChatWidget();
   window.scrollTo(0, 0);
   // Returning to admin panel — always reload fresh
@@ -562,8 +570,7 @@ function showPg(name) {
   // Hide Ask FAB on all pages except store profile
   const fab = document.getElementById('chat-fab');
   if (fab) fab.classList.remove('visible');
-  const cartFab = document.getElementById('cart-fab');
-  if (cartFab) cartFab.classList.remove('visible');
+  updateCartFab();
   const footer = document.getElementById('site-footer');
   if (footer) footer.style.display = (name === 'home' || name === 'market') ? 'block' : 'none';
   window.scrollTo(0, 0);
@@ -805,13 +812,8 @@ async function openStore(handle) {
   if (!s) return;
   curStore = s;
 
-  // Clear cart if opening a different store
-  if (_cartStoreHandle && _cartStoreHandle !== handle) {
-    _cart = [];
-    _cartStoreHandle = null;
-    const fab = document.getElementById('cart-fab');
-    if (fab) fab.classList.remove('visible');
-  }
+  // Cart is kept per store; refresh its prices from the live catalog
+  if (_cartStoreHandle === handle) syncCartWithStore(s);
 
   // Remember store position for refresh
   localStorage.setItem('nukkad_last_page',
@@ -918,10 +920,10 @@ async function openStore(handle) {
         <div class="sv-prod-name">${esc(p.name)}</div>
         <div class="sv-prod-desc">${esc(p.description)}</div>
         <div class="sv-prod-footer">
-          <span class="sv-prod-price">₹${esc(p.price)}</span>
+          <span class="sv-prod-price">${esc(fmtPrice(p.price))}</span>
           ${finalOwner
             ? `<button class="sv-edit-btn" onclick="openEditProduct(event,${jsArg(handle)},${jsArg(pId)})">✏️ Edit</button>`
-            : `<div style="display:flex;gap:0.35rem;"><button class="sv-wa-btn" onclick="orderWA(event,${jsArg(p.name)},${jsArg(p.price)})">Order</button><button class="sv-cart-btn" id="cart-btn-${esc(pId)}" data-product-name="${esc(p.name)}" onclick="addToCart(event,${esc(JSON.stringify(p))},${jsArg(handle)})">+ Cart</button></div>`
+            : qtyCtlHtml(handle, pId, p.name)
           }
         </div>
       </div>
@@ -1007,6 +1009,7 @@ async function openStore(handle) {
   document.getElementById('bottom-nav').style.display = 'flex';
   document.getElementById('product-detail').classList.remove('open');
   document.getElementById('chat-fab').classList.add('visible');
+  updateCartFab();
   window.scrollTo(0,0);
 }
 
@@ -2721,15 +2724,6 @@ function copyStoreLink() {
 }
 
 // Order on WhatsApp directly from product card
-function orderWA(e, productName, price) {
-  e.stopPropagation();
-  e.preventDefault();
-  const card = e.target.closest('.sv-prod-card');
-  const img = card?.querySelector('img');
-  const imageUrl = img?.src || '';
-  startBuyerOrder(productName, price, imageUrl);
-}
-
 // Product detail carousel: jump to a photo (dot tap)
 function pdGoTo(i) {
   const track = document.getElementById('pd-track');
@@ -3014,7 +3008,7 @@ function openProductDetail(handle, productId) {
   document.getElementById('pd-name')
     .textContent = p.name;
   document.getElementById('pd-price')
-    .textContent = '₹' + p.price;
+    .textContent = fmtPrice(p.price);
 
   // ── Seller card ──
   const avEl = document.getElementById('pd-seller-av');
@@ -3065,10 +3059,11 @@ function openProductDetail(handle, productId) {
     .style.display = sellerInfo.length ? 'block' : 'none';
 
   // ── Buttons ──
-  document.getElementById('pd-wa-btn').onclick = () => {
-    const imageUrl = allImgs[0] || '';
-    startBuyerOrder(p.name, p.price, imageUrl);
-  };
+  const pdQty = document.getElementById('pd-qty');
+  pdQty.dataset.store = handle;
+  pdQty.dataset.pid = productId;
+  pdQty.dataset.name = p.name;
+  syncQtyUI();
   document.getElementById('pd-enquire-btn').onclick = () => {
     startBuyerOrder('Enquiry about ' + p.name, '', '');
   };
@@ -3217,13 +3212,15 @@ function showBuyerSheet2() {
 
   // Fill product card
   const po = _pendingOrder;
-  document.getElementById('byr-product-name').textContent = po?.productName || 'Your order';
-  document.getElementById('byr-product-price').textContent = po?.price ? '₹' + po.price : '';
+  document.getElementById('byr-product-name').textContent = po?.summary || po?.productName || 'Your order';
+  const priceNum = parseFloat(po?.price);
+  document.getElementById('byr-product-price').textContent = po?.price
+    ? '₹' + (isNaN(priceNum) ? po.price : priceNum.toLocaleString('en-IN')) : '';
 
   // Product image or emoji
   const imgDiv = document.getElementById('byr-product-img');
   if (po?.imageUrl) {
-    imgDiv.innerHTML = `<img src="${po.imageUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;">`;
+    imgDiv.innerHTML = `<img src="${safeUrl(po.imageUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;">`;
   } else {
     imgDiv.textContent = curStore?.emoji || '🛍️';
   }
@@ -3337,8 +3334,9 @@ async function buyerSendOrder() {
   // Open WhatsApp IMMEDIATELY — no waiting
   window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
 
-  // Close sheet instantly
+  // Close sheet instantly; a sent cart order empties the cart
   closeBuyerFlow();
+  if (po?.isCart) clearCart(true);
   btn.disabled = false;
   btn.innerHTML = '💬 Send order on WhatsApp';
   showToast('Order sent! 🎉');
@@ -3387,45 +3385,141 @@ function closeBuyerFlow() {
 let _cart = []; // array of {product, qty}
 let _cartStoreHandle = null;
 
+// Cart survives reloads (buyers often come back from WhatsApp)
+try {
+  const saved = JSON.parse(localStorage.getItem('nukkad_cart') || 'null');
+  if (saved?.handle && Array.isArray(saved.items) && saved.items.length) {
+    _cart = saved.items.filter(i => i?.product?.name && i.qty > 0);
+    _cartStoreHandle = _cart.length ? saved.handle : null;
+  }
+} catch (e) { /* storage unavailable or corrupt */ }
+
+function saveCart() {
+  try {
+    if (_cart.length) {
+      localStorage.setItem('nukkad_cart',
+        JSON.stringify({ handle: _cartStoreHandle, items: _cart }));
+    } else {
+      localStorage.removeItem('nukkad_cart');
+    }
+  } catch (e) { /* ignore */ }
+}
+
 function getCartTotal() {
   return _cart.reduce((sum, item) =>
     sum + (parseFloat(item.product.price) || 0)
     * item.qty, 0);
 }
 
+function getCartCount() {
+  return _cart.reduce((sum, item) => sum + item.qty, 0);
+}
+
+// Swap stored product snapshots for the live catalog
+// (price edits, removed or hidden products)
+function syncCartWithStore(store) {
+  const prods = store.products || [];
+  _cart = _cart
+    .map(item => {
+      const live = prods.find(p =>
+        p.name === item.product.name && !p.is_hidden);
+      return live ? { product: live, qty: item.qty } : null;
+    })
+    .filter(Boolean);
+  if (!_cart.length) _cartStoreHandle = null;
+  saveCart();
+}
+
+function findStoreProduct(handle, pId) {
+  const s = allStores.find(x => x.handle === handle);
+  return (s?.products || []).find((x, i) =>
+    (x.id || `seed_${i}`) === pId) || null;
+}
+
+function cartQtyFor(handle, name) {
+  if (handle !== _cartStoreHandle) return 0;
+  return _cart.find(i => i.product.name === name)?.qty || 0;
+}
+
+// "Add" button, or − qty + stepper once the item is in the cart
+function qtyCtlInner(handle, pId, qty, isLarge) {
+  const h = jsArg(handle), id = jsArg(pId);
+  if (!qty) {
+    return `<button class="qty-add" onclick="cardQty(event,${h},${id},1)">${isLarge ? '🛒 Add to cart' : 'Add'}</button>`;
+  }
+  return `<button class="qty-btn" aria-label="Remove one" onclick="cardQty(event,${h},${id},-1)">−</button>` +
+    `<span class="qty-num" aria-live="polite">${qty}</span>` +
+    `<button class="qty-btn" aria-label="Add one" onclick="cardQty(event,${h},${id},1)">+</button>`;
+}
+
+function qtyCtlHtml(handle, pId, name) {
+  const qty = cartQtyFor(handle, name);
+  return `<div class="qty-ctl${qty ? ' has-qty' : ''}" data-store="${esc(handle)}" data-pid="${esc(pId)}" data-name="${esc(name)}">${qtyCtlInner(handle, pId, qty)}</div>`;
+}
+
+function cardQty(e, handle, pId, delta) {
+  e.stopPropagation();
+  const p = findStoreProduct(handle, pId);
+  if (!p) return;
+  if (delta > 0) addToCart(p, handle);
+  else updateQty(p.name, -1);
+}
+
+// Re-render every stepper, the product sheet bar and the cart bar
+function syncQtyUI() {
+  document.querySelectorAll('.qty-ctl[data-pid]').forEach(el => {
+    const qty = cartQtyFor(el.dataset.store, el.dataset.name);
+    el.innerHTML = qtyCtlInner(el.dataset.store, el.dataset.pid,
+      qty, el.classList.contains('qty-lg'));
+    el.classList.toggle('has-qty', qty > 0);
+  });
+
+  // Product sheet: [Ask | Add to cart] → [− n + | View cart · ₹]
+  const pdQty = document.getElementById('pd-qty');
+  if (pdQty?.dataset.pid) {
+    const inCart = cartQtyFor(pdQty.dataset.store, pdQty.dataset.name) > 0;
+    document.getElementById('pd-enquire-btn').style.display = inCart ? 'none' : '';
+    const viewBtn = document.getElementById('pd-wa-btn');
+    viewBtn.style.display = inCart ? '' : 'none';
+    viewBtn.textContent = `View cart · ₹${getCartTotal().toLocaleString('en-IN')} ›`;
+  }
+
+  updateCartFab();
+  saveCart();
+}
+
 function updateCartFab() {
   const fab = document.getElementById('cart-fab');
+  if (!fab) return;
   const countEl = document.getElementById('cart-count');
-  const totalEl = document.getElementById(
-    'cart-total-fab');
+  const totalEl = document.getElementById('cart-total-fab');
 
-  const totalItems = _cart.reduce(
-    (sum, item) => sum + item.qty, 0);
-  const total = getCartTotal();
+  const totalItems = getCartCount();
+  const onCartStore =
+    document.getElementById('pg-store')?.classList.contains('on') &&
+    curStore?.handle === _cartStoreHandle;
+  const show = totalItems > 0 && onCartStore;
 
-  if (totalItems > 0 &&
-      document.getElementById('pg-store')
-        ?.classList.contains('on')) {
-    fab.classList.add('visible');
-    countEl.textContent = totalItems;
-    totalEl.textContent = '· ₹' +
-      total.toLocaleString('en-IN');
-  } else {
-    fab.classList.remove('visible');
+  fab.classList.toggle('visible', show);
+  document.body.classList.toggle('has-cart', show);
+  if (show) {
+    countEl.textContent = totalItems + (totalItems === 1 ? ' item' : ' items');
+    totalEl.textContent = '₹' + getCartTotal().toLocaleString('en-IN');
   }
 }
 
-function addToCart(e, product, storeHandle) {
-  e.stopPropagation();
-
-  // Clear cart if switching stores
-  if (_cartStoreHandle &&
-      _cartStoreHandle !== storeHandle) {
+function addToCart(product, storeHandle) {
+  // One store per cart (one WhatsApp order per seller)
+  if (_cartStoreHandle && _cartStoreHandle !== storeHandle && _cart.length) {
+    const other = allStores.find(s => s.handle === _cartStoreHandle);
+    const ok = confirm(
+      `Your cart has items from ${other?.brand_name || 'another store'}.\n` +
+      `Start a new cart with ${product.name}?`);
+    if (!ok) return;
     _cart = [];
   }
   _cartStoreHandle = storeHandle;
 
-  // Check if already in cart
   const existing = _cart.find(
     item => item.product.name === product.name);
 
@@ -3435,10 +3529,8 @@ function addToCart(e, product, storeHandle) {
     _cart.push({ product, qty: 1 });
   }
 
-  // Update button to show in-cart state
-  updateCartButtons(storeHandle);
-  updateCartFab();
-  showToast(`${product.name} added to cart 🛒`);
+  if (navigator.vibrate) navigator.vibrate(10);
+  syncQtyUI();
 }
 
 function removeFromCart(productName) {
@@ -3446,11 +3538,9 @@ function removeFromCart(productName) {
     item => item.product.name !== productName);
   if (_cart.length === 0) {
     _cartStoreHandle = null;
-    document.getElementById('cart-fab')
-      .classList.remove('visible');
+    closeCart();
   }
-  updateCartButtons(_cartStoreHandle);
-  updateCartFab();
+  syncQtyUI();
   renderCartItems();
 }
 
@@ -3463,25 +3553,8 @@ function updateQty(productName, delta) {
     removeFromCart(productName);
     return;
   }
-  updateCartFab();
+  syncQtyUI();
   renderCartItems();
-}
-
-function updateCartButtons(storeHandle) {
-  // Update all cart buttons on product cards
-  document.querySelectorAll('.sv-cart-btn')
-    .forEach(btn => {
-      const name = btn.dataset.productName;
-      const inCart = _cart.some(
-        item => item.product.name === name);
-      if (inCart) {
-        btn.classList.add('in-cart');
-        btn.textContent = '✓ Added';
-      } else {
-        btn.classList.remove('in-cart');
-        btn.textContent = '+ Cart';
-      }
-    });
 }
 
 function openCart() {
@@ -3562,14 +3635,12 @@ function renderCartItems() {
     '₹' + total.toLocaleString('en-IN');
 }
 
-function clearCart() {
+function clearCart(silent) {
   _cart = [];
   _cartStoreHandle = null;
   closeCart();
-  document.getElementById('cart-fab')
-    .classList.remove('visible');
-  updateCartButtons(null);
-  showToast('Cart cleared');
+  syncQtyUI();
+  if (!silent) showToast('Cart cleared');
 }
 
 async function cartCheckout() {
@@ -3592,10 +3663,15 @@ async function cartCheckout() {
   const total = getCartTotal();
 
   // Use buyer flow for name/address
+  const count = getCartCount();
   _pendingOrder = {
     productName: itemsList,
     price: total.toString(),
-    imageUrl: '',
+    imageUrl: _cart.find(i => i.product.image_url)?.product.image_url || '',
+    // Readable line for the review sheet (itemsList is WhatsApp markup)
+    summary: _cart.map(i =>
+      i.product.name + (i.qty > 1 ? ' × ' + i.qty : '')).join(', ') +
+      ` (${count} ${count === 1 ? 'item' : 'items'})`,
     isCart: true
   };
 
