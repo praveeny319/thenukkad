@@ -58,7 +58,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="src/styles/style.css?v=14">
+<link rel="stylesheet" href="src/styles/style.css?v=15">
+<link rel="stylesheet" href="store-bot/templates.css?v=1">
+<link rel="stylesheet" href="store-bot/store-bot.css?v=1">
 </head>
 <body>
   <div id="app-load-error" role="alert" hidden></div>
@@ -80,5 +82,9 @@
   <div data-include="src/components/mobile-navigation.html"></div>
   <div data-include="src/components/footer.html"></div>
   <script src="src/load-fragments.js?v=1" defer></script>
+  <script src="store-bot/templates.js?v=1" defer></script>
+  <script src="store-bot/store-bot.js?v=1" defer></script>
+  <script src="store-bot/adapters/supabase.js?v=1" defer></script>
+  <script src="src/store-bot-nukkad.js?v=1" defer></script>
 </body>
 </html>

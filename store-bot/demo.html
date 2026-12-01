@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StoreBot demo</title>
+<link rel="stylesheet" href="templates.css">
+<link rel="stylesheet" href="store-bot.css">
+<style>
+  :root { color-scheme: light dark; --bg: #f4f4f2; --fg: #1b1b1d; --muted: #66666d; --line: #e2e2df; --card: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121212; --fg: #eee; --muted: #a0a0a0; --line: #2a2a2a; --card: #1c1c1c; } }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--fg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { margin: 0 0 4px; } p.lead { color: var(--muted); margin: 0 0 18px; }
+  .open { font: inherit; font-weight: 600; border: 0; border-radius: 100px; padding: 12px 22px; background: #2f6f4f; color: #fff; cursor: pointer; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 32px 0 12px; }
+  .tabs button { font: inherit; font-size: .85rem; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 100px; padding: 6px 12px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
+  #gallery { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  #out { white-space: pre-wrap; font: 12px ui-monospace, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 16px; max-height: 240px; overflow: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>StoreBot demo</h1>
+  <p class="lead">Runs on the mock adapter: no network, no API key. Serve this folder (e.g. <code>python3 -m http.server</code>) and open <code>demo.html</code>.</p>
+  <button class="open" id="open">✨ Build a store with the assistant</button>
+  <pre id="out" hidden></pre>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="Templates"></div>
+  <div id="gallery"></div>
+</main>
+
+<script src="templates.js"></script>
+<script src="store-bot.js"></script>
+<script src="adapters/mock.js"></script>
+<script>
+  const CATEGORIES = ['💆 Hair & Skincare', '🍳 Home-cooked Food', '🧁 Baked Goods', '👗 Handmade Clothing', '🕯️ Home Decor', '💍 Jewellery', '🌿 Herbal Products', '📦 Other'];
+
+  document.getElementById('open').onclick = () => StoreBot.open({
+    adapter: StoreBot.adapters.mock(),
+    categories: CATEGORIES,
+    onPublished(result, draft) {
+      const out = document.getElementById('out');
+      out.hidden = false;
+      out.textContent = JSON.stringify({ result, store: draft.store, products: draft.products.map(p => ({ ...p, file: p.file && p.file.name })) }, null, 2);
+    }
+  });
+
+  // Template gallery with sample data
+  const store = { name: "Aai's Kitchen", tagline: 'Homemade pickles & snacks, just like Aai makes', category: '🍳 Home-cooked Food', city: 'Pune', emoji: '🫙' };
+  const products = [
+    { title: 'Mango Pickle', price: '249', description: 'Raw mango pieces in mustard oil with a slow-roasted masala. Tangy, spicy and perfect with dal-rice.' },
+    { title: 'Lemon Sweet Pickle', price: '199', description: 'Sun-cured lemons in jaggery syrup. A sweet-sour side that kids love.' },
+    { title: 'Chakli', price: '180', description: 'Crunchy rice-flour spirals, fried fresh in small batches. 250 g pack.' },
+    { title: 'Besan Ladoo', price: '320', description: 'Roasted gram flour, ghee and cardamom, rolled by hand. Box of 12.' },
+    { title: 'Garlic Chutney', price: '120', description: 'Dry red chilli and garlic chutney. Sprinkle on vada pav or mix with oil.' }
+  ];
+  const tabs = document.getElementById('tabs'), gallery = document.getElementById('gallery');
+  function show(id) {
+    StoreBot.renderStore(gallery, store, products, { templateId: id, onAction: (a, p) => a === 'order' && alert('Order: ' + p.title) });
+    tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.id === id));
+  }
+  StoreBot.templates.forEach(t => {
+    const b = document.createElement('button');
+    b.role = 'tab'; b.dataset.id = t.id; b.textContent = t.name; b.onclick = () => show(t.id);
+    tabs.appendChild(b);
+  });
+  show('classic');
+</script>
+</body>
+</html>

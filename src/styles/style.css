@@ -2483,3 +2483,12 @@ body.has-cart #chat-fab{bottom:140px;}
 .chat-form input{flex:1;border:1px solid var(--border);border-radius:100px;padding:0.55rem 1rem;font-family:'Plus Jakarta Sans',sans-serif;font-size:0.86rem;background:white;outline:none;}
 .chat-form button{background:var(--ink);color:white;border:none;border-radius:100px;padding:0.55rem 1.1rem;font-weight:600;font-size:0.82rem;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;}
 .chat-form button:disabled{opacity:0.5;}
+
+/* Store Bot entry banner (create-store Brand step) */
+.sbot-entry{display:flex;align-items:center;gap:0.8rem;width:100%;text-align:left;margin:-0.6rem 0 1.6rem;padding:0.9rem 1rem;border-radius:16px;border:1.5px solid var(--gold);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;}
+.sbot-entry:hover{background:var(--paper-deep);}
+.sbot-entry-ic{font-size:1.4rem;flex:none;}
+.sbot-entry-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.15rem;}
+.sbot-entry-text strong{font-size:0.95rem;}
+.sbot-entry-text span{font-size:0.78rem;color:var(--ink-light);line-height:1.4;}
+.sbot-entry-go{font-size:1.1rem;color:var(--gold);flex:none;}
