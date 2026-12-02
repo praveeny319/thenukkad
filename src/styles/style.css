@@ -57,7 +57,7 @@
 :root[data-theme="dark"] .nav-theme .ic-moon{display:none;}
 *{margin:0;padding:0;box-sizing:border-box;}
 html{scroll-behavior:smooth;}
-body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overflow-x:hidden;min-height:100vh;}
+body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overflow-x:hidden;min-height:100vh;min-height:100svh;}
 ::-webkit-scrollbar{width:4px;height:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
 ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
@@ -74,7 +74,7 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
 .nav-cta:hover{background:var(--earth);transform:translateY(-1px);}
 
 /* ════ PAGES ════ */
-.pg{display:none;min-height:100vh;padding-top:58px;}
+.pg{display:none;min-height:100vh;min-height:100svh;padding-top:58px;}
 .pg.on{display:block;}
 
 /* ════ LANDING ════ */
