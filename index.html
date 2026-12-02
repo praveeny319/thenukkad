@@ -22,43 +22,11 @@
       content="default">
 <meta name="apple-mobile-web-app-title"
       content="Nukkad">
-<meta name="theme-color" content="#FFFFFF">
-<script>
-  // Light / dark theme. Runs before the page paints so
-  // there is no flash. Saved choice wins; otherwise we
-  // follow the phone/computer setting.
-  (function () {
-    var KEY = 'nukkad_theme';
-    function saved() {
-      try { var t = localStorage.getItem(KEY); return t === 'light' || t === 'dark' ? t : null; }
-      catch (e) { return null; }
-    }
-    function system() {
-      return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    function apply(t) {
-      document.documentElement.setAttribute('data-theme', t);
-      var m = document.querySelector('meta[name="theme-color"]');
-      if (m) m.setAttribute('content', t === 'dark' ? '#0E0B09' : '#FFFFFF');
-    }
-    apply(saved() || system());
-    window.toggleTheme = function () {
-      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      apply(next);
-      try { localStorage.setItem(KEY, next); } catch (e) {}
-    };
-    if (window.matchMedia) {
-      var mq = matchMedia('(prefers-color-scheme: dark)');
-      var onChange = function () { if (!saved()) apply(system()); };
-      if (mq.addEventListener) mq.addEventListener('change', onChange);
-      else if (mq.addListener) mq.addListener(onChange);
-    }
-  })();
-</script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#1A0F0A">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="src/styles/style.css?v=14">
+<link rel="stylesheet" href="src/styles/style.css?v=13">
 </head>
 <body>
   <div id="app-load-error" role="alert" hidden></div>
