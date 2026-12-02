@@ -109,7 +109,10 @@
     <div class="sv-section">
       <div class="sv-section-hdr">
         <div class="sv-section-title" id="sv-prod-title">Products</div>
-        <button id="sv-add-prod-btn" style="display:none;background:var(--ink);color:white;border:none;padding:0.4rem 0.9rem;border-radius:100px;font-size:0.76rem;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;" onclick="showAddProductModal()">＋ Add</button>
+        <div class="sv-prod-actions">
+          <button id="sv-bulk-btn" class="sv-bulk-btn" style="display:none" onclick="openBulkAdd(curStore.handle)">⇪ Bulk add</button>
+          <button id="sv-add-prod-btn" style="display:none;background:var(--ink);color:white;border:none;padding:0.4rem 0.9rem;border-radius:100px;font-size:0.76rem;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;" onclick="showAddProductModal()">＋ Add</button>
+        </div>
       </div>
       <div class="sv-products-grid" id="sv-prod-grid"></div>
     </div>

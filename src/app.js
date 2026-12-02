@@ -492,16 +492,24 @@ async function loadStores() {
       .map(s => s.handle);
     const seedsToShow = SEEDS.filter(
       s => !dbHandles.includes(s.handle));
+    // Deleted stores only reach the admin; they belong in the
+    // admin panel, not the market
     allStores = [
-      ...(storesData || []),
+      ...(storesData || []).filter(s => !s.deleted_at),
       ...seedsToShow
     ];
   } catch(e) {
     console.error('Supabase load error:', e);
     allStores = [...SEEDS];
   }
-  filteredStores = allStores.filter(s => !s.is_disabled || isAdmin());
+  filteredStores = marketStores();
   renderMarket(filteredStores);
+}
+
+// Stores the market may show: disabled ones only to the admin.
+// Every filter/search must start from this, not from allStores.
+function marketStores() {
+  return allStores.filter(s => !s.is_disabled || isAdmin());
 }
 
 // ═══════════════════════════════════
@@ -733,20 +741,19 @@ function renderMarket(stores) {
 function doFilter(cat, el) {
   document.querySelectorAll('.fchip').forEach(c => c.classList.remove('on'));
   el.classList.add('on');
-  if (cat === 'all') { filteredStores = [...allStores]; renderMarket(filteredStores); return; }
+  if (cat === 'all') { filteredStores = marketStores(); renderMarket(filteredStores); return; }
   const map = {hair:'hair',food:'food',baked:'baked',clothing:'clothing',decor:'decor',jewellery:'jewellery',herbal:'herbal'};
-  filteredStores = allStores.filter(s => s.category.toLowerCase().includes(map[cat]||cat));
+  filteredStores = marketStores().filter(s => (s.category || '').toLowerCase().includes(map[cat]||cat));
   renderMarket(filteredStores);
 }
 
 function doSearch() {
   const q = document.getElementById('search-inp').value.trim().toLowerCase();
-  if (!q) { filteredStores = [...allStores]; renderMarket(filteredStores); return; }
-  filteredStores = allStores.filter(s =>
-    s.brand_name.toLowerCase().includes(q) ||
-    s.tagline.toLowerCase().includes(q) ||
-    s.category.toLowerCase().includes(q) ||
-    (s.products||[]).some(p => p.name.toLowerCase().includes(q))
+  if (!q) { filteredStores = marketStores(); renderMarket(filteredStores); return; }
+  const has = v => (v || '').toLowerCase().includes(q);
+  filteredStores = marketStores().filter(s =>
+    has(s.brand_name) || has(s.tagline) || has(s.category) ||
+    (s.products||[]).some(p => has(p.name))
   );
   renderMarket(filteredStores);
 }
@@ -790,9 +797,21 @@ async function openStore(handle) {
       .from('stores')
       .select('logo_url, story, cover_photos, is_disabled')
       .eq('handle', handle)
-      .single(), 3000);
+      .maybeSingle(), 3000);
     if (fetchErr) {
       console.warn('Store fetch error:', fetchErr.message);
+    }
+    // Gone from the database (deleted by the admin; RLS hides it)
+    // but still cached in this tab. Seed stores never come from the DB.
+    const isSeed = SEEDS.some(x => x.handle === handle);
+    if (!fetchErr && !isSeed && !freshStore) {
+      allStores = allStores.filter(x => x.handle !== handle);
+      filteredStores = filteredStores.filter(x => x.handle !== handle);
+      curStore = null;
+      renderMarket(filteredStores);
+      showToast('This store is no longer available');
+      goHome();
+      return;
     }
     if (freshStore) {
       s.is_disabled = !!freshStore.is_disabled;
@@ -914,6 +933,7 @@ async function openStore(handle) {
 
   // Add product button
   document.getElementById('sv-add-prod-btn').style.display = finalOwner ? 'block' : 'none';
+  document.getElementById('sv-bulk-btn').style.display = finalOwner ? 'block' : 'none';
 
   // Cover edit button
   const coverEditBtn = document.getElementById('cover-edit-btn');
@@ -1923,8 +1943,15 @@ async function loadAdminData(opts = {}) {
     const orderList = orders || [];
     const userList  = users  || [];
 
-    const activeStores = storeList.filter(
-      s => s.is_accepting_orders !== false).length;
+    // Deleted rows only reach the admin (RLS hides them from everyone else)
+    const liveStores = storeList.filter(s => !s.deleted_at);
+    const deletedStores = storeList.filter(s => s.deleted_at);
+    const liveUsers = userList.filter(u => !u.deleted_at);
+    const deletedUsers = userList.filter(u => u.deleted_at);
+    const deletedEmails = new Set(deletedUsers.map(u => u.email));
+
+    const activeStores = liveStores.filter(
+      s => s.is_accepting_orders !== false && !s.is_disabled).length;
 
     const weekAgo = new Date(Date.now() - 7*24*60*60*1000);
     const weekOrders = orderList.filter(
@@ -1934,53 +1961,32 @@ async function loadAdminData(opts = {}) {
       .filter(o => o.status === 'accepted')
       .reduce((sum, o) => sum + (parseFloat(o.product_price) || 0), 0);
 
-    document.getElementById('adm-total-stores').textContent = storeList.length;
+    document.getElementById('adm-total-stores').textContent = liveStores.length;
     document.getElementById('adm-active-stores').textContent = activeStores;
     document.getElementById('adm-total-orders').textContent = orderList.length;
     document.getElementById('adm-week-orders').textContent = weekOrders;
     document.getElementById('adm-gmv').textContent =
       gmv > 0 ? '₹' + gmv.toLocaleString('en-IN') : '₹0';
-    document.getElementById('adm-total-users').textContent = userList.length;
+    document.getElementById('adm-total-users').textContent = liveUsers.length;
 
-    // ── Render stores ──
+    // ── Render stores (live first, then a Deleted section) ──
     const storesEl = document.getElementById('adm-stores-list');
     if (storeList.length === 0) {
       storesEl.innerHTML = '<div class="adm-empty">No stores found</div>';
     } else {
-      storesEl.innerHTML = storeList.map(s => {
-        const storeOrders = orderList.filter(o => o.store_handle === s.handle);
-        return `<div class="adm-store-row">
-          <div class="adm-store-emoji">${esc(s.emoji || '🏪')}</div>
-          <div class="adm-store-info">
-            <div class="adm-store-name">${esc(s.brand_name)}${s.is_disabled ? ' <span class="adm-off-tag">Disabled</span>' : ''}</div>
-            <div class="adm-store-meta">
-              <span>@${esc(s.handle)}</span>
-              <span>·</span>
-              <span>${esc(s.category || '—')}</span>
-              <span>·</span>
-              <span>${esc(s.city || '—')}</span>
-              <span>·</span>
-              <span>${storeOrders.length} orders</span>
-            </div>
-          </div>
-          <div class="adm-store-actions">
-            <button class="adm-view-btn"
-                    onclick="adminOpenStore(${jsArg(s.handle)})">
-              View
-            </button>
-            <button class="adm-view-btn"
-                    style="background:var(--earth);"
-                    onclick="adminEditStore(${jsArg(s.handle)})">
-              Edit
-            </button>
-            <button class="adm-view-btn"
-                    style="background:${s.is_disabled ? 'var(--leaf)' : 'var(--rose)'};"
-                    onclick="adminToggleStore(${jsArg(s.handle)}, ${!s.is_disabled})">
-              ${s.is_disabled ? 'Enable' : 'Disable'}
-            </button>
-          </div>
-        </div>`;
-      }).join('');
+      const ordersByStore = {};
+      orderList.forEach(o => {
+        ordersByStore[o.store_handle] = (ordersByStore[o.store_handle] || 0) + 1;
+      });
+      storesEl.innerHTML =
+        (liveStores.length
+          ? liveStores.map(s => adminStoreRow(s, ordersByStore[s.handle] || 0)).join('')
+          : '<div class="adm-empty">No live stores</div>') +
+        (deletedStores.length
+          ? `<div class="adm-section-label">Deleted stores (${deletedStores.length})</div>` +
+            deletedStores.map(s => adminDeletedStoreRow(
+              s, ordersByStore[s.handle] || 0, deletedEmails.has(s.owner_email))).join('')
+          : '');
     }
 
     // ── Render orders ──
@@ -2011,25 +2017,26 @@ async function loadAdminData(opts = {}) {
         }).join('');
     }
 
-    // ── Render users ──
+    // ── Render users (live first, then a Deleted section) ──
     const usersEl = document.getElementById('adm-users-list');
     if (userList.length === 0) {
       usersEl.innerHTML = '<div class="adm-empty">No users yet</div>';
     } else {
-      usersEl.innerHTML = userList.map(u => {
-        const initial = u.name ? u.name.charAt(0).toUpperCase() : '?';
-        return `<div class="adm-user-row">
-          <div class="adm-user-av">${esc(initial)}</div>
-          <div class="adm-user-info">
-            <div class="adm-user-name">${esc(u.name || 'Unknown')}</div>
-            <div class="adm-user-meta">
-              ${esc(u.email || '—')} ·
-              ${esc(u.phone || '—')} ·
-              ${esc([u.area,u.city].filter(Boolean).join(', ') || '—')}
-            </div>
-          </div>
-        </div>`;
-      }).join('');
+      // Stores per owner — live and deleted-with-user, for the confirm text
+      const storeCount = {};
+      storeList.forEach(st => {
+        if (!st.owner_email) return;
+        const c = storeCount[st.owner_email] || (storeCount[st.owner_email] = { live: 0, withUser: 0 });
+        if (!st.deleted_at) c.live++;
+        else if (st.deleted_with_user) c.withUser++;
+      });
+      const count = u => storeCount[u.email] || { live: 0, withUser: 0 };
+      usersEl.innerHTML =
+        liveUsers.map(u => adminUserRow(u, count(u))).join('') +
+        (deletedUsers.length
+          ? `<div class="adm-section-label">Deleted users (${deletedUsers.length})</div>` +
+            deletedUsers.map(u => adminUserRow(u, count(u))).join('')
+          : '');
     }
 
     showToast('Admin data loaded ✓');
@@ -2045,6 +2052,83 @@ async function loadAdminData(opts = {}) {
     });
     showToast('Failed to load admin data');
   }
+}
+
+function fmtAdminDate(iso) {
+  return iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+}
+
+function adminStoreRow(s, orderCount) {
+  return `<div class="adm-store-row" data-handle="${esc(s.handle)}">
+    <div class="adm-store-emoji">${esc(s.emoji || '🏪')}</div>
+    <div class="adm-store-info">
+      <div class="adm-store-name">${esc(s.brand_name)}${s.is_disabled ? ' <span class="adm-off-tag">Disabled</span>' : ''}</div>
+      <div class="adm-store-meta">
+        <span>@${esc(s.handle)}</span><span>·</span>
+        <span>${esc(s.category || '—')}</span><span>·</span>
+        <span>${esc(s.city || '—')}</span><span>·</span>
+        <span>${orderCount} orders</span>
+      </div>
+    </div>
+    <div class="adm-store-actions">
+      <button class="adm-view-btn" onclick="adminOpenStore(${jsArg(s.handle)})">View</button>
+      <button class="adm-view-btn" style="background:var(--earth);" onclick="adminEditStore(${jsArg(s.handle)})">Edit</button>
+      <button class="adm-view-btn" style="background:${s.is_disabled ? 'var(--leaf)' : 'var(--rose)'};"
+              onclick="adminToggleStore(${jsArg(s.handle)}, ${!s.is_disabled})">${s.is_disabled ? 'Enable' : 'Disable'}</button>
+      <button class="adm-view-btn adm-del-btn" onclick="adminDeleteStore(${jsArg(s.handle)}, ${jsArg(s.brand_name || s.handle)})">Delete</button>
+    </div>
+  </div>`;
+}
+
+function adminDeletedStoreRow(s, orderCount, ownerDeleted) {
+  const why = s.deleted_with_user ? ' · deleted with its owner' : '';
+  return `<div class="adm-store-row adm-deleted-row" data-handle="${esc(s.handle)}">
+    <div class="adm-store-emoji">${esc(s.emoji || '🏪')}</div>
+    <div class="adm-store-info">
+      <div class="adm-store-name">${esc(s.brand_name)} <span class="adm-del-tag">Deleted</span></div>
+      <div class="adm-store-meta">
+        <span>@${esc(s.handle)}</span><span>·</span>
+        <span>${esc(s.owner_email || 'no owner')}</span><span>·</span>
+        <span>${orderCount} orders</span><span>·</span>
+        <span>${esc(fmtAdminDate(s.deleted_at))}${why}</span>
+      </div>
+    </div>
+    <div class="adm-store-actions">
+      ${ownerDeleted
+        ? '<span class="adm-hint">Restore the owner first</span>'
+        : `<button class="adm-view-btn adm-restore-btn" onclick="adminRestoreStore(${jsArg(s.handle)})">Restore</button>`}
+      <button class="adm-view-btn adm-purge-btn" onclick="adminPurge('store', ${jsArg(s.handle)})">Delete forever</button>
+    </div>
+  </div>`;
+}
+
+function adminUserRow(u, count) {
+  const initial = u.name ? u.name.charAt(0).toUpperCase() : '?';
+  const deleted = !!u.deleted_at;
+  const isSelf = u.email && u.email === ADMIN_EMAIL;
+  const storesTxt = deleted
+    ? `${count.withUser} store${count.withUser !== 1 ? 's' : ''} deleted with them · ${esc(fmtAdminDate(u.deleted_at))}`
+    : `${count.live} store${count.live !== 1 ? 's' : ''}`;
+  let action = '';
+  if (deleted) {
+    action = `<button class="adm-view-btn adm-restore-btn" onclick="adminRestoreUser(${jsArg(u.email)})">Restore</button>
+      <button class="adm-view-btn adm-purge-btn" onclick="adminPurge('user', ${jsArg(u.email)})">Delete forever</button>`;
+  } else if (!isSelf && u.email) {
+    action = `<button class="adm-view-btn adm-del-btn" onclick="adminDeleteUser(${jsArg(u.email)}, ${jsArg(u.name || u.email)}, ${count.live})">Delete</button>`;
+  }
+  return `<div class="adm-user-row${deleted ? ' adm-deleted-row' : ''}" data-email="${esc(u.email || '')}">
+    <div class="adm-user-av">${esc(initial)}</div>
+    <div class="adm-user-info">
+      <div class="adm-user-name">${esc(u.name || 'Unknown')}${deleted ? ' <span class="adm-del-tag">Deleted</span>' : ''}</div>
+      <div class="adm-user-meta">
+        ${esc(u.email || '—')} ·
+        ${esc(u.phone || '—')} ·
+        ${esc([u.area,u.city].filter(Boolean).join(', ') || '—')} ·
+        ${storesTxt}
+      </div>
+    </div>
+    <div class="adm-store-actions">${action}</div>
+  </div>`;
 }
 
 function adminOpenStore(handle) {
@@ -3889,17 +3973,24 @@ async function publish(){
 
     // Insert store
     const { data: { user: authUser } } = await sb.auth.getUser();
-    const { error: storeError } = await sb.from('stores').insert({
-      handle: NS.handle,
-      brand_name: NS.brand_name,
-      emoji: NS.emoji,
-      category: NS.category,
-      tagline: NS.tagline,
-      city: NS.city,
-      whatsapp: NS.whatsapp,
-      bg_idx: NS.bg_idx,
-      owner_email: authUser ? authUser.email : (USER.email || '')
-    });
+    let storeError = null;
+    // A deleted store keeps its handle but is hidden from the check
+    // above, so a clash shows up here as a unique violation (23505)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      ({ error: storeError } = await sb.from('stores').insert({
+        handle: NS.handle,
+        brand_name: NS.brand_name,
+        emoji: NS.emoji,
+        category: NS.category,
+        tagline: NS.tagline,
+        city: NS.city,
+        whatsapp: NS.whatsapp,
+        bg_idx: NS.bg_idx,
+        owner_email: authUser ? authUser.email : (USER.email || '')
+      }));
+      if (storeError?.code !== '23505') break;
+      NS.handle = NS.handle.replace(/_[a-z0-9]{4}$/, '') + '_' + Math.random().toString(36).slice(2, 6);
+    }
     if (storeError) throw storeError;
 
     // Upload images + insert products
@@ -3935,8 +4026,8 @@ async function publish(){
     // Add to local state
     const newStore = { ...NS, products: NSProducts };
     allStores.unshift(newStore);
-    filteredStores = [...allStores];
-    renderMarket(allStores);
+    filteredStores = marketStores();
+    renderMarket(filteredStores);
 
     document.getElementById('so-hdl').textContent = NS.handle;
     document.getElementById('success-ov').classList.add('show');
@@ -3960,9 +4051,12 @@ function successWA(){
   const msg=encodeURIComponent(`Hey! I just created my store on Nukkad 🌿\n\nShop here: ${url}\n\n${NS.tagline}`);
   window.open('https://wa.me/?text='+msg,'_blank');
 }
-function viewNewStore(){
+function viewNewStore(bulk){
   document.getElementById('success-ov').classList.remove('show');
-  loadStores().then(() => openStore(NS.handle));
+  loadStores().then(async () => {
+    await openStore(NS.handle);
+    if (bulk) openBulkAdd(NS.handle);
+  });
 }
 
 // ═══════════════════════════════════
@@ -4324,6 +4418,372 @@ async function saveNewProduct() {
 }
 
 // ═══════════════════════════════════
+// BULK ADD PRODUCTS
+// Owner picks many photos at once → each becomes a row
+// (image · title · description · price · Save). Photos upload
+// in the background as soon as they're picked; Save puts that
+// one product live. Unsaved rows are kept on this device
+// (localStorage) so closing the tab doesn't lose the work.
+// ═══════════════════════════════════
+const BULK_MAX_PICK = 200;
+const BULK_UPLOAD_CONCURRENCY = 3;
+const BULK_MAX_SIDE = 1440;
+let _bulk = null; // { handle, drafts: [], filter, queue: [], active: 0 }
+
+const bulkKey = handle => 'nukkad_bulk_' + handle;
+const bulkRid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function bulkIsOwner(handle) {
+  const s = allStores.find(x => x.handle === handle);
+  if (!s || !currentAuthUser) return false;
+  const mine = JSON.parse(localStorage.getItem('nukkad_my_stores') || '[]');
+  return s.owner_email === currentAuthUser.email || mine.includes(handle) || adminIsOwner(handle);
+}
+
+function bulkPersist() {
+  if (!_bulk) return;
+  // Only rows whose photo finished uploading can be restored later
+  const keep = _bulk.drafts.filter(d => d.url).map(d => ({
+    id: d.id, path: d.path, url: d.url, name: d.name, description: d.description,
+    price: d.price, saved: d.saved, productId: d.productId || null }));
+  try {
+    if (keep.length) localStorage.setItem(bulkKey(_bulk.handle), JSON.stringify(keep));
+    else localStorage.removeItem(bulkKey(_bulk.handle));
+  } catch (e) { console.warn('Could not save bulk drafts:', e); }
+}
+
+function openBulkAdd(handle) {
+  if (!handle || !bulkIsOwner(handle)) { showToast('Only the store owner can add products'); return; }
+  if (!_bulk || _bulk.handle !== handle) {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(bulkKey(handle)) || '[]'); } catch (e) {}
+    _bulk = { handle, drafts: saved.map(d => ({ ...d, upload: 'done' })), filter: 'all', queue: [], active: 0 };
+    const list = document.getElementById('bulk-list');
+    list.innerHTML = '';
+    _bulk.drafts.forEach(d => list.appendChild(bulkRowEl(d)));
+    const pending = _bulk.drafts.filter(d => !d.saved).length;
+    if (pending) setTimeout(() => showToast(`Restored ${pending} unsaved product${pending !== 1 ? 's' : ''} from last time`), 300);
+  }
+  const s = allStores.find(x => x.handle === handle);
+  document.getElementById('bulk-title').textContent = 'Add products in bulk' + (s ? ' · ' + s.brand_name : '');
+  bulkBindOnce();
+  bulkSetFilter(_bulk.filter);
+  document.getElementById('bulk-ov').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeBulkAdd() {
+  if (!_bulk) return;
+  const busy = _bulk.drafts.some(d => d.upload === 'uploading' || d.upload === 'queued' || d.saving);
+  if (busy && !confirm('Photos are still uploading. Close anyway? Unfinished uploads will be lost.')) return;
+  bulkPersist();
+  document.getElementById('bulk-ov').classList.remove('open');
+  document.body.style.overflow = '';
+  // Show the newly saved products on the store page
+  if (curStore && curStore.handle === _bulk.handle) openStore(_bulk.handle);
+}
+
+let _bulkBound = false;
+function bulkBindOnce() {
+  if (_bulkBound) return;
+  _bulkBound = true;
+  const list = document.getElementById('bulk-list');
+  list.addEventListener('input', e => {
+    const row = e.target.closest('.bulk-row');
+    const d = row && bulkDraft(row.dataset.id);
+    if (!d || d.saved) return;
+    if (e.target.classList.contains('bulk-name')) d.name = e.target.value;
+    else if (e.target.classList.contains('bulk-desc')) d.description = e.target.value;
+    else if (e.target.classList.contains('bulk-price')) d.price = e.target.value;
+    bulkUpdateRow(d);
+    bulkUpdateSummary();
+    clearTimeout(_bulk.persistT);
+    _bulk.persistT = setTimeout(bulkPersist, 400);
+  });
+  list.addEventListener('click', e => {
+    const row = e.target.closest('.bulk-row');
+    const d = row && bulkDraft(row.dataset.id);
+    if (!d) return;
+    if (e.target.closest('.bulk-save')) bulkSave(d);
+    else if (e.target.closest('.bulk-remove')) bulkRemove(d);
+    else if (e.target.closest('.bulk-retry')) { d.upload = 'queued'; bulkUpdateRow(d); _bulk.queue.push(d); bulkPump(); }
+  });
+  const drop = document.getElementById('bulk-drop');
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => { e.preventDefault(); bulkAddFiles([...e.dataTransfer.files]); });
+}
+
+const bulkDraft = id => _bulk && _bulk.drafts.find(d => d.id === id);
+
+function bulkPickFiles(e) {
+  const files = [...(e.target.files || [])];
+  e.target.value = '';
+  bulkAddFiles(files);
+}
+
+function bulkAddFiles(files) {
+  if (!_bulk) return;
+  let imgs = files.filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+  if (!imgs.length) { showToast('Please choose photos'); return; }
+  if (imgs.length > BULK_MAX_PICK) {
+    showToast(`Adding the first ${BULK_MAX_PICK} photos — add the rest after`);
+    imgs = imgs.slice(0, BULK_MAX_PICK);
+  }
+  const list = document.getElementById('bulk-list');
+  const frag = document.createDocumentFragment();
+  imgs.forEach(file => {
+    // Pre-fill the title from a meaningful file name ("Red Velvet Cake.jpg"),
+    // but not from camera names like IMG_2041 or PXL_20240101
+    const base = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    const guess = /^(img|pxl|dsc|photo|image|screenshot|whatsapp|wa)\b|^\d/i.test(base) ? '' : base.slice(0, 80);
+    const d = { id: bulkRid(), file, preview: URL.createObjectURL(file), upload: 'queued',
+                name: guess, description: '', price: '', saved: false };
+    _bulk.drafts.push(d);
+    _bulk.queue.push(d);
+    frag.appendChild(bulkRowEl(d));
+  });
+  list.appendChild(frag);
+  if (_bulk.filter === 'saved') bulkSetFilter('all'); else bulkApplyFilter();
+  bulkUpdateSummary();
+  bulkPump();
+  showToast(`${imgs.length} photo${imgs.length !== 1 ? 's' : ''} added — uploading…`);
+}
+
+// ── row state ─────────────────────────
+function bulkPriceOk(p) {
+  const v = String(p || '').trim();
+  return /^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0;
+}
+
+function bulkMissing(d) {
+  const m = [];
+  if (d.upload !== 'done') m.push('photo');
+  if (!String(d.name || '').trim()) m.push('title');
+  if (!String(d.description || '').trim()) m.push('description');
+  if (!String(d.price || '').trim()) m.push('price');
+  else if (!bulkPriceOk(d.price)) m.push('a valid price');
+  return m;
+}
+
+function bulkState(d) {
+  if (d.saved) return 'saved';
+  return bulkMissing(d).length ? 'todo' : 'ready';
+}
+
+function bulkRowEl(d) {
+  const row = document.createElement('div');
+  row.className = 'bulk-row';
+  row.dataset.id = d.id;
+  row.innerHTML = `
+    <div class="bulk-img">
+      <img alt="" loading="lazy">
+      <span class="bulk-img-state"></span>
+      <button class="bulk-remove" type="button" aria-label="Remove this product">✕</button>
+    </div>
+    <input class="ci bulk-name" type="text" maxlength="80" placeholder="Title" aria-label="Title">
+    <textarea class="ct bulk-desc" rows="2" maxlength="600" placeholder="Description" aria-label="Description"></textarea>
+    <div class="bulk-price-wrap"><span>₹</span><input class="ci bulk-price" type="text" inputmode="decimal" maxlength="9" placeholder="Price" aria-label="Price"></div>
+    <div class="bulk-act">
+      <button class="bulk-save" type="button" disabled>Save</button>
+      <div class="bulk-status"></div>
+    </div>`;
+  const img = row.querySelector('img');
+  img.onerror = () => { img.removeAttribute('src'); row.querySelector('.bulk-img').classList.add('noprev'); };
+  img.src = d.preview || d.url;
+  row.querySelector('.bulk-name').value = d.name || '';
+  row.querySelector('.bulk-desc').value = d.description || '';
+  row.querySelector('.bulk-price').value = d.price || '';
+  d.el = row;
+  bulkUpdateRow(d);
+  return row;
+}
+
+function bulkUpdateRow(d) {
+  const row = d.el;
+  if (!row) return;
+  const state = bulkState(d);
+  row.dataset.state = state;
+  const imgState = row.querySelector('.bulk-img-state');
+  imgState.innerHTML = d.upload === 'uploading' ? '<span class="spin"></span>'
+    : d.upload === 'queued' ? 'Waiting…'
+    : d.upload === 'failed' ? '<button class="bulk-retry" type="button">Retry upload</button>' : '';
+  row.classList.toggle('uploading', d.upload !== 'done');
+  row.querySelectorAll('input,textarea').forEach(el => { el.disabled = !!d.saved || !!d.saving; });
+  const btn = row.querySelector('.bulk-save');
+  btn.disabled = state !== 'ready' || !!d.saving;
+  btn.innerHTML = d.saving ? '<span class="spin"></span>' : d.saved ? 'Saved ✓' : 'Save';
+  const st = row.querySelector('.bulk-status');
+  if (d.saved) st.textContent = 'Live on your store';
+  else if (d.error) st.textContent = d.error;
+  else if (state === 'ready') st.textContent = 'Ready to save';
+  else st.textContent = 'Missing: ' + bulkMissing(d).join(', ');
+  st.className = 'bulk-status ' + (d.error ? 'err' : state);
+  // Highlight just the empty boxes, and only after a row has been touched
+  const touched = d.name || d.description || d.price;
+  row.querySelector('.bulk-name').classList.toggle('miss', !!touched && !d.saved && !String(d.name || '').trim());
+  row.querySelector('.bulk-desc').classList.toggle('miss', !!touched && !d.saved && !String(d.description || '').trim());
+  row.querySelector('.bulk-price').classList.toggle('miss', !!touched && !d.saved && !bulkPriceOk(d.price));
+}
+
+function bulkUpdateSummary() {
+  if (!_bulk) return;
+  const n = { all: _bulk.drafts.length, todo: 0, ready: 0, saved: 0 };
+  _bulk.drafts.forEach(d => n[bulkState(d)]++);
+  Object.keys(n).forEach(k => { document.getElementById('bulk-n-' + k).textContent = n[k]; });
+  const has = n.all > 0;
+  ['bulk-summary', 'bulk-toolbar'].forEach(id => { document.getElementById(id).style.display = has ? '' : 'none'; });
+  document.getElementById('bulk-head').style.display = has ? '' : 'none';
+  document.getElementById('bulk-bar-fill').style.width = has ? (n.saved / n.all * 100) + '%' : '0';
+  const uploading = _bulk.drafts.filter(d => d.upload === 'uploading' || d.upload === 'queued').length;
+  document.getElementById('bulk-summary-txt').textContent =
+    `${n.saved} of ${n.all} saved · ${n.todo} need details · ${n.ready} ready` +
+    (uploading ? ` · ${uploading} photo${uploading !== 1 ? 's' : ''} uploading` : '');
+  const all = document.getElementById('bulk-saveall');
+  all.disabled = n.ready === 0 || !!_bulk.savingAll;
+  all.textContent = n.ready ? `Save all ready (${n.ready})` : 'Save all ready';
+  document.getElementById('bulk-clear-saved').style.display = n.saved ? '' : 'none';
+  bulkApplyFilter(n);
+}
+
+function bulkSetFilter(f) {
+  if (!_bulk) return;
+  _bulk.filter = f;
+  document.querySelectorAll('#bulk-ov .bulk-chip').forEach(c => c.classList.toggle('on', c.dataset.f === f));
+  bulkUpdateSummary();
+}
+
+function bulkApplyFilter(n) {
+  const f = _bulk.filter;
+  _bulk.drafts.forEach(d => { if (d.el) d.el.hidden = f !== 'all' && bulkState(d) !== f; });
+  const none = document.getElementById('bulk-none');
+  const shown = _bulk.drafts.some(d => d.el && !d.el.hidden);
+  none.style.display = shown ? 'none' : '';
+  none.textContent = !_bulk.drafts.length ? 'No photos yet — choose some above to get started.'
+    : f === 'todo' ? 'Nothing left to fill in 🎉'
+    : f === 'ready' ? 'No rows are ready yet — fill in title, description and price.'
+    : f === 'saved' ? 'Nothing saved yet.' : '';
+}
+
+// ── uploads ───────────────────────────
+// Downscale big phone photos before upload (faster, cheaper storage).
+// Formats the browser can't decode (e.g. HEIC on desktop) go up as-is.
+async function bulkShrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, BULK_MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+    if (blob) return { blob, ext: 'jpg', type: 'image/jpeg' };
+  } catch (e) { /* fall through */ }
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  return { blob: file, ext, type: file.type || 'application/octet-stream' };
+}
+
+function bulkPump() {
+  if (!_bulk) return;
+  const b = _bulk;
+  while (b.active < BULK_UPLOAD_CONCURRENCY && b.queue.length) {
+    const d = b.queue.shift();
+    if (d.removed || d.upload === 'done') continue;
+    b.active++;
+    bulkUpload(d, b).finally(() => { b.active--; if (_bulk === b) bulkPump(); });
+  }
+}
+
+async function bulkUpload(d, b) {
+  d.upload = 'uploading';
+  bulkUpdateRow(d); bulkUpdateSummary();
+  try {
+    const { blob, ext, type } = await bulkShrink(d.file);
+    // <handle>/ folder — same place as other product photos (and what admin-purge cleans up)
+    const path = `${b.handle}/${Date.now()}_${d.id}.${ext}`;
+    const { error } = await sb.storage.from('product-images').upload(path, blob, { contentType: type, upsert: false });
+    if (error) throw error;
+    const { data } = sb.storage.from('product-images').getPublicUrl(path);
+    if (d.removed) { sb.storage.from('product-images').remove([path]).catch(() => {}); return; }
+    d.path = path; d.url = data.publicUrl; d.upload = 'done'; d.error = null;
+    d.file = null; // free memory; the preview URL stays for display
+    if (_bulk === b) bulkPersist();
+  } catch (e) {
+    console.error('Bulk upload error:', e);
+    d.upload = 'failed';
+  }
+  bulkUpdateRow(d); bulkUpdateSummary();
+}
+
+// ── save / remove ─────────────────────
+async function bulkSave(d) {
+  if (!_bulk || d.saving || d.saved || bulkState(d) !== 'ready') return false;
+  const handle = _bulk.handle;
+  d.saving = true; d.error = null;
+  bulkUpdateRow(d); bulkUpdateSummary();
+  const row = {
+    store_handle: handle,
+    name: d.name.trim(),
+    price: String(Number(d.price.trim())),
+    description: d.description.trim(),
+    image_url: d.url,
+  };
+  const { data, error } = await sb.from('products').insert(row).select().single();
+  d.saving = false;
+  if (error) {
+    console.error('Bulk save error:', error);
+    d.error = 'Could not save — try again';
+    bulkUpdateRow(d); bulkUpdateSummary();
+    return false;
+  }
+  d.saved = true; d.productId = data?.id || null;
+  // Make it show on the store right away
+  const s = allStores.find(x => x.handle === handle);
+  if (s) s.products = [...(s.products || []), data || row];
+  bulkPersist();
+  bulkUpdateRow(d); bulkUpdateSummary();
+  return true;
+}
+
+async function bulkSaveAllReady() {
+  if (!_bulk || _bulk.savingAll) return;
+  const ready = _bulk.drafts.filter(d => bulkState(d) === 'ready');
+  if (!ready.length) return;
+  _bulk.savingAll = true;
+  bulkUpdateSummary();
+  let ok = 0;
+  for (let i = 0; i < ready.length; i += 3) {
+    const results = await Promise.all(ready.slice(i, i + 3).map(bulkSave));
+    ok += results.filter(Boolean).length;
+  }
+  _bulk.savingAll = false;
+  bulkUpdateSummary();
+  showToast(ok === ready.length ? `${ok} product${ok !== 1 ? 's' : ''} saved 🎉`
+                                : `${ok} saved, ${ready.length - ok} failed — tap Save on those to retry`);
+}
+
+function bulkRemove(d) {
+  if (!d.saved && (d.name || d.description || d.price) && !confirm('Remove this product? What you typed for it will be lost.')) return;
+  d.removed = true;
+  // A saved product stays on the store — this only clears the row
+  if (!d.saved && d.path) sb.storage.from('product-images').remove([d.path]).catch(() => {});
+  if (d.preview) URL.revokeObjectURL(d.preview);
+  _bulk.drafts = _bulk.drafts.filter(x => x !== d);
+  if (d.el) d.el.remove();
+  bulkPersist();
+  bulkUpdateSummary();
+}
+
+function bulkClearSaved() {
+  if (!_bulk) return;
+  _bulk.drafts.filter(d => d.saved).forEach(d => { if (d.el) d.el.remove(); if (d.preview) URL.revokeObjectURL(d.preview); });
+  _bulk.drafts = _bulk.drafts.filter(d => !d.saved);
+  bulkPersist();
+  bulkUpdateSummary();
+}
+
+// ═══════════════════════════════════
 // AI PRODUCT BUILDER — VOICE + PHOTO
 // ═══════════════════════════════════
 
@@ -4624,7 +5084,10 @@ async function doLogin() {
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Logging in...';
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
   if (error) {
-    showAuthErr('login', error.message === 'Invalid login credentials' ? 'Wrong email or password' : error.message);
+    const msg = error.message === 'Invalid login credentials' ? 'Wrong email or password'
+      : /banned/i.test(error.message || '') ? 'This account has been removed by the admin.'
+      : error.message;
+    showAuthErr('login', msg);
     btn.disabled = false; btn.innerHTML = 'Log In';
   } else {
     closeAuthModal();
@@ -4779,10 +5242,19 @@ async function onAuthSuccess(user, showWelcome) {
   const emailToQuery = user.email || saved.email;
   const [profileRes, storesRes] = emailToQuery
     ? await Promise.all([
-        sb.from('seller_profiles').select('id, name, phone, area, city').eq('email', emailToQuery).single(),
+        sb.from('seller_profiles').select('*').eq('email', emailToQuery).maybeSingle(),
         sb.from('stores').select('handle, brand_name').eq('owner_email', emailToQuery)
       ])
     : [{}, {}];
+
+  // Deleted by the admin — sign out (Auth also blocks new logins)
+  if (profileRes.data?.deleted_at && !isAdmin()) {
+    currentAuthUser = null;
+    await sb.auth.signOut();
+    onSignOut();
+    alert('This account has been removed by the admin.');
+    return;
+  }
 
   if (emailToQuery) {
     const profile = profileRes.data;
@@ -5392,6 +5864,100 @@ async function adminToggleStore(handle, disable) {
   const cached = allStores.find(x => x.handle === handle);
   if (cached) cached.is_disabled = disable;
   showToast(disable ? 'Store disabled' : 'Store enabled ✓');
+  loadAdminData();
+}
+
+// ═══════════════════════════════════
+// ADMIN: DELETE / RESTORE STORES AND USERS
+// Soft delete — nothing is removed, so everything can be restored.
+// The real work happens in Postgres functions (supabase/admin-delete-restore.sql)
+// so each action is one transaction and the admin check is enforced server-side.
+// ═══════════════════════════════════
+async function adminRpc(fn, args, okMsg) {
+  if (!isAdmin()) return null;
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) {
+    console.error(fn + ' error:', error);
+    showToast(error.message || 'Something went wrong — try again');
+    return null;
+  }
+  showToast(typeof okMsg === 'function' ? okMsg(data) : okMsg);
+  return { data };
+}
+
+// Keep the market / open-store cache in step without a full reload
+function dropStoresFromCache(pred) {
+  allStores = allStores.filter(s => !pred(s));
+  filteredStores = filteredStores.filter(s => !pred(s));
+  if (curStore && pred(curStore)) curStore = null;
+  renderMarket(filteredStores);
+}
+
+async function adminDeleteStore(handle, name) {
+  if (!confirm(`Delete "${name}" (@${handle})?\n\nIt disappears for everyone, including its owner. ` +
+               `Products, orders and chats are kept, and you can restore it from "Deleted stores".`)) return;
+  const res = await adminRpc('admin_delete_store', { p_handle: handle }, 'Store deleted');
+  if (!res) return;
+  dropStoresFromCache(s => s.handle === handle);
+  loadAdminData();
+}
+
+async function adminRestoreStore(handle) {
+  if (!confirm(`Restore @${handle}? It will be visible to everyone again.`)) return;
+  const res = await adminRpc('admin_restore_store', { p_handle: handle }, 'Store restored ✓');
+  if (!res) return;
+  loadStores().catch(console.warn);
+  loadAdminData();
+}
+
+async function adminDeleteUser(email, name, liveStores) {
+  const storesLine = liveStores > 0
+    ? `Their ${liveStores} store${liveStores !== 1 ? 's' : ''} will be deleted too.`
+    : 'They have no live stores.';
+  if (!confirm(`Delete user ${name} (${email})?\n\n${storesLine} They will not be able to log in. ` +
+               `You can restore them from "Deleted users", which also brings back those stores.`)) return;
+  const res = await adminRpc('admin_delete_user', { p_email: email },
+    n => `User deleted${n ? ` with ${n} store${n !== 1 ? 's' : ''}` : ''}`);
+  if (!res) return;
+  dropStoresFromCache(s => s.owner_email === email);
+  loadAdminData();
+}
+
+async function adminRestoreUser(email) {
+  if (!confirm(`Restore ${email}? They can log in again, and stores deleted along with them come back. ` +
+               `Stores you deleted separately stay deleted.`)) return;
+  const res = await adminRpc('admin_restore_user', { p_email: email },
+    n => `User restored${n ? ` with ${n} store${n !== 1 ? 's' : ''}` : ''} ✓`);
+  if (!res) return;
+  loadStores().catch(console.warn);
+  loadAdminData();
+}
+
+// Permanent delete — only for items already in a Deleted section.
+// Runs in the admin-purge Edge Function (service role), which also
+// removes photos from Storage and, for users, the login account.
+async function adminPurge(type, target) {
+  if (!isAdmin()) return;
+  const what = type === 'store' ? `store @${target}` : `user ${target}`;
+  const gone = type === 'store'
+    ? 'the store, its products, orders, chats and photos'
+    : 'the user, their login account, profile photo, and all their stores (with products, orders, chats and photos)';
+  const typed = prompt(`DELETE FOREVER — ${what}\n\nThis permanently removes ${gone}. ` +
+                       `It cannot be undone or restored.\n\nType ${target} to confirm:`);
+  if (typed === null) return;
+  if (typed.trim() !== target) { showToast('Did not match — nothing was deleted'); return; }
+
+  showToast('Deleting forever…');
+  const { data, error } = await sb.functions.invoke('admin-purge', { body: { type, target } });
+  if (error || !data?.ok) {
+    let msg = data?.error || error?.message || 'Delete failed';
+    // Non-2xx: the function's own message is in the response body
+    try { const body = await error?.context?.json?.(); if (body?.error) msg = body.error; } catch (e) {}
+    console.error('admin-purge error:', error || data);
+    showToast(msg);
+    return;
+  }
+  showToast(type === 'store' ? 'Store deleted forever' : 'User deleted forever');
   loadAdminData();
 }
 

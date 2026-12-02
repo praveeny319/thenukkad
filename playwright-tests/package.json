@@ -1,0 +1,15 @@
+{
+  "name": "nukkad-playwright-tests",
+  "private": true,
+  "description": "End-to-end browser tests for Nukkad, run against a fake in-memory backend (never the real Supabase).",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "serve": "node server.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}

@@ -1,0 +1,42 @@
+<!-- Bulk add products: pick many photos at once, fill a row per product, save each -->
+<div id="bulk-ov" class="bulk-ov" role="dialog" aria-modal="true" aria-labelledby="bulk-title">
+  <div class="bulk-box">
+    <div class="bulk-hdr">
+      <div>
+        <div class="bulk-title serif" id="bulk-title">Add products in bulk</div>
+        <div class="bulk-sub">Pick all your photos at once, add the details, and tap Save on each one to put it live.</div>
+      </div>
+      <button class="bulk-close" onclick="closeBulkAdd()" aria-label="Close">✕</button>
+    </div>
+
+    <div class="bulk-drop" id="bulk-drop">
+      <input type="file" id="bulk-files" accept="image/*" multiple hidden onchange="bulkPickFiles(event)">
+      <button class="bulk-pick-btn" onclick="document.getElementById('bulk-files').click()">📷 Choose photos</button>
+      <span class="bulk-drop-hint">or drag them here · up to 200 at a time</span>
+    </div>
+
+    <div class="bulk-summary" id="bulk-summary" style="display:none">
+      <div class="bulk-bar" aria-hidden="true"><div class="bulk-bar-fill" id="bulk-bar-fill"></div></div>
+      <div class="bulk-summary-txt" id="bulk-summary-txt"></div>
+    </div>
+
+    <div class="bulk-toolbar" id="bulk-toolbar" style="display:none">
+      <div class="bulk-chips">
+        <button class="bulk-chip on" data-f="all" onclick="bulkSetFilter('all')">All <b id="bulk-n-all">0</b></button>
+        <button class="bulk-chip todo" data-f="todo" onclick="bulkSetFilter('todo')">Needs details <b id="bulk-n-todo">0</b></button>
+        <button class="bulk-chip ready" data-f="ready" onclick="bulkSetFilter('ready')">Ready to save <b id="bulk-n-ready">0</b></button>
+        <button class="bulk-chip saved" data-f="saved" onclick="bulkSetFilter('saved')">Saved <b id="bulk-n-saved">0</b></button>
+      </div>
+      <div class="bulk-tools">
+        <button class="bulk-link" id="bulk-clear-saved" onclick="bulkClearSaved()">Clear saved</button>
+        <button class="bulk-saveall" id="bulk-saveall" onclick="bulkSaveAllReady()" disabled>Save all ready</button>
+      </div>
+    </div>
+
+    <div class="bulk-head" id="bulk-head" style="display:none">
+      <span>Image</span><span>Title</span><span>Description</span><span>Price (₹)</span><span></span>
+    </div>
+    <div class="bulk-list" id="bulk-list"></div>
+    <div class="bulk-none" id="bulk-none" style="display:none"></div>
+  </div>
+</div>
