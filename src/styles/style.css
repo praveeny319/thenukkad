@@ -56,7 +56,8 @@
 :root[data-theme="dark"] .nav-theme .ic-sun{display:block;}
 :root[data-theme="dark"] .nav-theme .ic-moon{display:none;}
 *{margin:0;padding:0;box-sizing:border-box;}
-html{scroll-behavior:smooth;}
+/* Stop in-app browsers (Instagram/Facebook on Android) from enlarging text with the phone font setting, which breaks fixed-size layouts */
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
 body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overflow-x:hidden;min-height:100vh;}
 ::-webkit-scrollbar{width:4px;height:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
