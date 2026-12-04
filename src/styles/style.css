@@ -611,7 +611,7 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
 .sv-section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
 .sv-section-title{font-family:var(--font-display);font-size:1.5rem;font-weight:700;color:var(--ink);letter-spacing:-0.2px;}
 .sv-products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1.2rem;}
-@media(max-width:600px){.sv-products-grid{grid-template-columns:repeat(2,1fr);gap:0.6rem;}.sv-prod-footer{flex-wrap:wrap;}.sv-prod-footer>div{flex:1 1 100%;}.sv-prod-footer>div>button{flex:1;justify-content:center;padding-left:0.4rem;padding-right:0.4rem;}}
+@media(max-width:600px){.sv-products-grid{grid-template-columns:repeat(2,1fr);gap:0.6rem;}.sv-prod-footer{flex-wrap:wrap;}.sv-prod-footer>div{flex:1 1 100%;}.sv-prod-footer>div>button{flex:1;justify-content:center;padding-left:0.4rem;padding-right:0.4rem;}.sv-prod-footer .sv-cart-ctl{flex:1;}.sv-cart-ctl>.sv-cart-btn{flex:1;justify-content:center;}.sv-qty{flex:1;}}
 
 .sv-prod-card{background:var(--paper-warm);border:1px solid rgba(200,160,100,0.15);border-radius:16px;overflow:hidden;transition:all 0.3s cubic-bezier(0.25,0.46,0.45,0.94);cursor:pointer;display:flex;flex-direction:column;box-shadow:0 2px 8px rgba(139,109,80,0.06),0 8px 24px rgba(139,109,80,0.04);}
 .sv-prod-card:hover{transform:translateY(-6px);box-shadow:0 4px 16px rgba(139,109,80,0.12),0 16px 48px rgba(139,109,80,0.1);border-color:rgba(200,144,42,0.25);}
@@ -2252,6 +2252,14 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
   background:var(--inverse);color:var(--on-inverse);
   border-color:var(--ink);
 }
+/* "+ Cart" turns into a − qty + stepper once the item is in the cart */
+.sv-cart-ctl{display:flex;}
+.sv-qty{display:none;align-items:center;justify-content:space-between;gap:0.1rem;background:var(--inverse);color:var(--on-inverse);border-radius:100px;padding:0.1rem;}
+.sv-cart-ctl.in-cart .sv-cart-btn{display:none;}
+.sv-cart-ctl.in-cart .sv-qty{display:flex;}
+.sv-qty-btn{width:1.65rem;height:1.65rem;border:none;border-radius:50%;background:transparent;color:inherit;font-size:1rem;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:var(--font-body);}
+.sv-qty-btn:hover{background:rgba(127,127,127,0.25);}
+.sv-qty-num{min-width:1.1rem;text-align:center;font-size:0.78rem;font-weight:700;}
 
 .lp-explore{
   display:flex;flex-direction:column;

@@ -914,12 +914,13 @@ async function openStore(handle) {
           <span class="sv-prod-price">₹${esc(p.price)}</span>
           ${finalOwner
             ? `<button class="sv-edit-btn" onclick="openEditProduct(event,${jsArg(handle)},${jsArg(pId)})">✏️ Edit</button>`
-            : `<div style="display:flex;gap:0.35rem;"><button class="sv-wa-btn" onclick="orderWA(event,${jsArg(p.name)},${jsArg(p.price)})">Order</button><button class="sv-cart-btn" id="cart-btn-${esc(pId)}" data-product-name="${esc(p.name)}" onclick="addToCart(event,${esc(JSON.stringify(p))},${jsArg(handle)})">+ Cart</button></div>`
+            : `<div style="display:flex;gap:0.35rem;"><button class="sv-wa-btn" onclick="orderWA(event,${jsArg(p.name)},${jsArg(p.price)})">Order</button><div class="sv-cart-ctl" data-product-name="${esc(p.name)}"><button class="sv-cart-btn" id="cart-btn-${esc(pId)}" onclick="addToCart(event,${esc(JSON.stringify(p))},${jsArg(handle)})">+ Cart</button><div class="sv-qty"><button class="sv-qty-btn" aria-label="Remove one" onclick="cardStep(event,this,-1)">−</button><span class="sv-qty-num"></span><button class="sv-qty-btn" aria-label="Add one" onclick="cardStep(event,this,1)">+</button></div></div></div>`
           }
         </div>
       </div>
     </div>`;
   }).join('');
+  updateCartButtons(); // cart kept when reopening the same store
 
   if (finalOwner) {
     document.getElementById('sv-prod-grid').innerHTML += `<div class="sv-prod-card" onclick="showAddProductModal()" style="display:flex;align-items:center;justify-content:center;min-height:240px;border:2px dashed var(--border);background:transparent;cursor:pointer;"><div style="text-align:center;color:var(--ink-light);"><div style="font-size:2rem;margin-bottom:0.4rem">+</div><div style="font-size:0.82rem;font-weight:600;">Add product</div></div></div>`;
@@ -3560,25 +3561,25 @@ function updateQty(productName, delta) {
     removeFromCart(productName);
     return;
   }
+  updateCartButtons();
   updateCartFab();
   renderCartItems();
 }
 
-function updateCartButtons(storeHandle) {
-  // Update all cart buttons on product cards
-  document.querySelectorAll('.sv-cart-btn')
-    .forEach(btn => {
-      const name = btn.dataset.productName;
-      const inCart = _cart.some(
-        item => item.product.name === name);
-      if (inCart) {
-        btn.classList.add('in-cart');
-        btn.textContent = '✓ Added';
-      } else {
-        btn.classList.remove('in-cart');
-        btn.textContent = '+ Cart';
-      }
-    });
+function updateCartButtons() {
+  // Product cards: "+ Cart" until added, then a − qty + stepper
+  document.querySelectorAll('.sv-cart-ctl').forEach(ctl => {
+    const item = _cart.find(
+      i => i.product.name === ctl.dataset.productName);
+    ctl.classList.toggle('in-cart', !!item);
+    if (item) ctl.querySelector('.sv-qty-num').textContent = item.qty;
+  });
+}
+
+// − / + on a product card's stepper (− at 1 removes the item)
+function cardStep(e, el, delta) {
+  e.stopPropagation();
+  updateQty(el.closest('.sv-cart-ctl').dataset.productName, delta);
 }
 
 function openCart() {
