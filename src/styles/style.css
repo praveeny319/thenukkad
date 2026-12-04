@@ -552,8 +552,10 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
   );
 }
 .sv-avatar{width:90px;height:90px;border-radius:50%;border:4px solid white;background:var(--paper-deep);display:flex;align-items:center;justify-content:center;font-size:2.5rem;box-shadow:0 4px 16px rgba(0,0,0,0.14),0 0 0 1px rgba(200,144,42,0.1);flex-shrink:0;}
-.sv-avatar-name-block{padding-bottom:0.3rem;}
-.sv-name{font-family:var(--font-display);font-size:2.2rem;font-weight:700;color:var(--ink);line-height:1.05;letter-spacing:-0.3px;}
+.sv-avatar-wrap>div:first-child{min-width:0;}
+/* min-width:0 lets the name wrap; margin-top keeps it below the cover (wrap overlaps cover by 50px - 1.2rem) */
+.sv-avatar-name-block{padding-bottom:0.3rem;min-width:0;margin-top:31px;}
+.sv-name{font-family:var(--font-display);font-size:clamp(1.35rem,5.5vw,2.2rem);font-weight:700;color:var(--ink);line-height:1.1;letter-spacing:-0.3px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
 .sv-location{font-size:0.78rem;color:var(--ink-light);font-weight:500;margin-top:0.1rem;}
 @media(max-width:600px){.sv-avatar-wrap{flex-wrap:wrap;}.sv-action-row{width:100%;margin-top:0.8rem;}}
 
