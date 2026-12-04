@@ -179,7 +179,11 @@
       <div class="pd-name-price-row">
         <div class="pd-name serif"
              id="pd-name"></div>
-        <div class="pd-price" id="pd-price"></div>
+        <div class="pd-price-col">
+          <div class="pd-price" id="pd-price"></div>
+          <!-- Same Add / − n + control as the product cards -->
+          <div class="sv-cart-ctl pd-cart-ctl" id="pd-cart-ctl"><button class="sv-cart-btn" id="pd-add-btn">Add</button><div class="sv-qty"><button class="sv-qty-btn" aria-label="Remove one" onclick="cardStep(event,this,-1)">−</button><span class="sv-qty-num"></span><button class="sv-qty-btn" aria-label="Add one" onclick="cardStep(event,this,1)">+</button></div></div>
+        </div>
       </div>
       <div style="font-size:0.84rem;
                   color:var(--ink-light);

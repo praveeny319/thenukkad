@@ -3211,6 +3211,12 @@ function openProductDetail(handle, productId) {
     .textContent = p.name;
   document.getElementById('pd-price')
     .textContent = '₹' + p.price;
+  const pdCtl = document.getElementById('pd-cart-ctl');
+  pdCtl.dataset.productName = p.name;
+  document.getElementById('pd-add-btn').onclick =
+    e => addToCart(e, p, handle);
+  updateCartButtons();
+  updateCartFab();
 
   // ── Seller card ──
   const avEl = document.getElementById('pd-seller-av');
@@ -3665,7 +3671,8 @@ function updateQty(productName, delta) {
 function updateCartButtons() {
   // Product cards: "+ Cart" until added, then a − qty + stepper
   document.querySelectorAll('.sv-cart-ctl').forEach(ctl => {
-    const item = _cart.find(
+    // Only this store's cart counts (another store may have a same-named product)
+    const item = _cartStoreHandle === curStore?.handle && _cart.find(
       i => i.product.name === ctl.dataset.productName);
     ctl.classList.toggle('in-cart', !!item);
     if (item) ctl.querySelector('.sv-qty-num').textContent = item.qty;

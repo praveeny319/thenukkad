@@ -58,6 +58,8 @@
 *{margin:0;padding:0;box-sizing:border-box;}
 /* Stop in-app browsers (Instagram/Facebook on Android) from enlarging text with the phone font setting, which breaks fixed-size layouts */
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+/* iPhone zooms in on any field under 16px when it is tapped, and the page stays zoomed. 16px on touch screens stops that. */
+@media (pointer:coarse){input,textarea,select{font-size:16px!important;}}
 body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overflow-x:hidden;min-height:100vh;}
 ::-webkit-scrollbar{width:4px;height:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
@@ -764,6 +766,10 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
   color:#CC3333;white-space:nowrap;
 }
 .pd-price-row{display:none;}
+.pd-price-col{display:flex;flex-direction:column;align-items:flex-end;gap:0.6rem;}
+.pd-cart-ctl .sv-cart-btn{padding:0.5rem 1.4rem;font-size:0.85rem;}
+.pd-cart-ctl .sv-qty-btn{width:2.1rem;height:2.1rem;font-size:1.1rem;}
+.pd-cart-ctl .sv-qty-num{min-width:1.5rem;font-size:0.92rem;}
 
 /* Seller card */
 .pd-seller-card{
@@ -2099,6 +2105,8 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
 #cart-fab.visible{display:flex;}
 #cart-total-fab{opacity:0.8;}
 body.has-cart #chat-fab{bottom:140px;}
+/* On the product page the cart bar sits above its Ask / Order buttons */
+body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
 
 /* Cart panel */
 #cart-overlay{
