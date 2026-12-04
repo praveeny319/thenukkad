@@ -29,7 +29,26 @@
         </div>
         <div class="auth-err" id="login-err"></div>
         <button class="auth-btn" id="login-btn" onclick="doLogin()">Log In</button>
+        <div class="auth-switch"><span onclick="switchAuthTab('otp')">Log in with an email code instead</span></div>
         <div class="auth-switch">Don't have an account? <span onclick="switchAuthTab('signup')">Sign up free</span></div>
+      </div>
+
+      <!-- EMAIL CODE (OTP) LOGIN: step 1 email, step 2 code -->
+      <div id="auth-otp-form" style="display:none;">
+        <div class="auth-title serif">Log in with a code ✉️</div>
+        <div class="auth-sub" id="otp-sub">We'll email you a 6-digit code. No password needed.</div>
+        <div class="auth-field" id="otp-email-field">
+          <label class="auth-label">Email Address</label>
+          <input type="email" class="auth-input" id="otp-email" placeholder="you@email.com" onkeydown="if(event.key==='Enter')sendLoginCode()">
+        </div>
+        <div class="auth-field" id="otp-code-field" style="display:none;">
+          <label class="auth-label">Code from your email</label>
+          <input type="text" class="auth-input" id="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" onkeydown="if(event.key==='Enter')verifyLoginCode()">
+        </div>
+        <div class="auth-err" id="otp-err"></div>
+        <button class="auth-btn" id="otp-btn" onclick="sendLoginCode()">Send Code</button>
+        <div class="auth-switch" id="otp-resend" style="display:none;">Didn't get it? <span onclick="sendLoginCode(true)">Send again</span></div>
+        <div class="auth-switch">Use password instead? <span onclick="switchAuthTab('login')">Log in</span></div>
       </div>
 
       <!-- SIGNUP FORM -->

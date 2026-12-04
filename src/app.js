@@ -4732,7 +4732,7 @@ document.addEventListener('keydown', e => {
 });
 
 function switchAuthTab(tab) {
-  ['login','signup','forgot','reset'].forEach(t => {
+  ['login','signup','forgot','reset','otp'].forEach(t => {
     const el = document.getElementById('auth-' + t + '-form');
     if (el) el.style.display = t === tab ? 'block' : 'none';
   });
@@ -4748,6 +4748,69 @@ function switchAuthTab(tab) {
     if (e) e.textContent = '';
     if (em) em.value = '';
   }
+  if (tab === 'otp') otpShowStep('email');
+}
+
+// ── Email code (OTP) login — existing accounts only ──
+// Supabase emails the code via the "Magic Link" template, which must
+// contain {{ .Token }}. New users still sign up with the normal form.
+function otpShowStep(step) {
+  const codeStep = step === 'code';
+  document.getElementById('otp-email-field').style.display = codeStep ? 'none' : 'block';
+  document.getElementById('otp-code-field').style.display = codeStep ? 'block' : 'none';
+  document.getElementById('otp-resend').style.display = codeStep ? 'block' : 'none';
+  document.getElementById('otp-err').classList.remove('show');
+  const btn = document.getElementById('otp-btn');
+  btn.disabled = false;
+  btn.textContent = codeStep ? 'Verify & Log In' : 'Send Code';
+  btn.onclick = codeStep ? () => verifyLoginCode() : () => sendLoginCode();
+  document.getElementById('otp-sub').textContent = codeStep
+    ? `Enter the code we sent to ${document.getElementById('otp-email').value.trim()}`
+    : "We'll email you a 6-digit code. No password needed.";
+  if (codeStep) {
+    document.getElementById('otp-code').value = '';
+    document.getElementById('otp-code').focus();
+  }
+}
+
+async function sendLoginCode(resend) {
+  const email = document.getElementById('otp-email').value.trim();
+  if (!email) { showAuthErr('otp', 'Please enter your email'); return; }
+  const btn = document.getElementById('otp-btn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Sending...';
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  btn.disabled = false;
+  if (error) {
+    btn.textContent = resend ? 'Verify & Log In' : 'Send Code';
+    const msg = /signups not allowed|not found/i.test(error.message)
+      ? 'No account with this email. Please sign up first.'
+      : /rate|seconds/i.test(error.message)
+        ? 'Please wait a minute before asking for another code.'
+        : error.message;
+    showAuthErr('otp', msg);
+    return;
+  }
+  otpShowStep('code');
+  showToast(resend ? 'New code sent ✉️' : 'Code sent! Check your email ✉️');
+}
+
+async function verifyLoginCode() {
+  const email = document.getElementById('otp-email').value.trim();
+  const token = document.getElementById('otp-code').value.replace(/\D/g, '');
+  if (token.length < 6) { showAuthErr('otp', 'Please enter the code from your email'); return; }
+  const btn = document.getElementById('otp-btn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Verifying...';
+  const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) {
+    btn.disabled = false; btn.textContent = 'Verify & Log In';
+    showAuthErr('otp', /expired|invalid/i.test(error.message)
+      ? 'Code is wrong or expired. Try again or send a new one.' : error.message);
+    return;
+  }
+  // onAuthStateChange (SIGNED_IN) runs onAuthSuccess, same as password login
+  closeAuthModal();
+  const savedName = JSON.parse(localStorage.getItem('nukkad_user') || '{}').name;
+  showToast('Welcome back' + (savedName ? ', ' + savedName : '') + '! 👋');
 }
 
 async function doLogin() {
