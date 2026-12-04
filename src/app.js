@@ -915,7 +915,7 @@ async function openStore(handle) {
           <span class="sv-prod-price">₹${esc(p.price)}</span>
           ${finalOwner
             ? `<button class="sv-edit-btn" onclick="openEditProduct(event,${jsArg(handle)},${jsArg(pId)})">✏️ Edit</button>`
-            : `<div style="display:flex;gap:0.35rem;"><button class="sv-wa-btn" onclick="orderWA(event,${jsArg(p.name)},${jsArg(p.price)})">Order</button><div class="sv-cart-ctl" data-product-name="${esc(p.name)}"><button class="sv-cart-btn" id="cart-btn-${esc(pId)}" onclick="addToCart(event,${esc(JSON.stringify(p))},${jsArg(handle)})">+ Cart</button><div class="sv-qty"><button class="sv-qty-btn" aria-label="Remove one" onclick="cardStep(event,this,-1)">−</button><span class="sv-qty-num"></span><button class="sv-qty-btn" aria-label="Add one" onclick="cardStep(event,this,1)">+</button></div></div></div>`
+            : `<div style="display:flex;gap:0.35rem;"><div class="sv-cart-ctl" data-product-name="${esc(p.name)}"><button class="sv-cart-btn" id="cart-btn-${esc(pId)}" onclick="addToCart(event,${esc(JSON.stringify(p))},${jsArg(handle)})">Add</button><div class="sv-qty"><button class="sv-qty-btn" aria-label="Remove one" onclick="cardStep(event,this,-1)">−</button><span class="sv-qty-num"></span><button class="sv-qty-btn" aria-label="Add one" onclick="cardStep(event,this,1)">+</button></div></div></div>`
           }
         </div>
       </div>
@@ -2926,16 +2926,6 @@ function copyStoreLink() {
   showToast('Store link copied! 🔗');
 }
 
-// Order on WhatsApp directly from product card
-function orderWA(e, productName, price) {
-  e.stopPropagation();
-  e.preventDefault();
-  const card = e.target.closest('.sv-prod-card');
-  const img = card?.querySelector('img');
-  const imageUrl = img?.src || '';
-  startBuyerOrder(productName, price, imageUrl);
-}
-
 // Product detail carousel: jump to a photo (dot tap)
 function pdGoTo(i) {
   const track = document.getElementById('pd-track');
@@ -3609,15 +3599,13 @@ function updateCartFab() {
     (sum, item) => sum + item.qty, 0);
   const total = getCartTotal();
 
-  if (totalItems > 0 &&
-      document.getElementById('pg-store')
-        ?.classList.contains('on')) {
-    fab.classList.add('visible');
-    countEl.textContent = totalItems;
-    totalEl.textContent = '· ₹' +
-      total.toLocaleString('en-IN');
-  } else {
-    fab.classList.remove('visible');
+  const show = totalItems > 0 &&
+    document.getElementById('pg-store')?.classList.contains('on');
+  fab.classList.toggle('visible', !!show);
+  document.body.classList.toggle('has-cart', !!show); // lifts "Ask seller"
+  if (show) {
+    countEl.textContent = totalItems + (totalItems === 1 ? ' item' : ' items');
+    totalEl.textContent = '· ₹' + total.toLocaleString('en-IN');
   }
 }
 
@@ -3642,9 +3630,9 @@ function addToCart(e, product, storeHandle) {
   }
 
   // Update button to show in-cart state
+  // The card stepper and the cart bar show the change (no toast)
   updateCartButtons(storeHandle);
   updateCartFab();
-  showToast(`${product.name} added to cart 🛒`);
 }
 
 function removeFromCart(productName) {
