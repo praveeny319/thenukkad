@@ -528,7 +528,8 @@ async function loadStores() {
     const seedsToShow = SEEDS.filter(
       s => !dbHandles.includes(s.handle));
     allStores = [
-      ...(storesData || []),
+      // Deleted stores only reach the admin; they belong in the admin panel
+      ...(storesData || []).filter(s => !s.deleted_at),
       ...seedsToShow
     ];
   } catch(e) {
@@ -1972,7 +1973,14 @@ async function loadAdminData(opts = {}) {
     const orderList = orders || [];
     const userList  = users  || [];
 
-    const activeStores = storeList.filter(
+    // Deleted rows only reach the admin (RLS hides them from everyone else)
+    const liveStores = storeList.filter(s => !s.deleted_at);
+    const deletedStores = storeList.filter(s => s.deleted_at);
+    const liveUsers = userList.filter(u => !u.deleted_at);
+    const deletedUsers = userList.filter(u => u.deleted_at);
+    const deletedEmails = new Set(deletedUsers.map(u => u.email));
+
+    const activeStores = liveStores.filter(
       s => s.is_accepting_orders !== false).length;
 
     const weekAgo = new Date(Date.now() - 7*24*60*60*1000);
@@ -1983,48 +1991,32 @@ async function loadAdminData(opts = {}) {
       .filter(o => o.status === 'accepted')
       .reduce((sum, o) => sum + (parseFloat(o.product_price) || 0), 0);
 
-    document.getElementById('adm-total-stores').textContent = storeList.length;
+    document.getElementById('adm-total-stores').textContent = liveStores.length;
     document.getElementById('adm-active-stores').textContent = activeStores;
     document.getElementById('adm-total-orders').textContent = orderList.length;
     document.getElementById('adm-week-orders').textContent = weekOrders;
     document.getElementById('adm-gmv').textContent =
       gmv > 0 ? '₹' + gmv.toLocaleString('en-IN') : '₹0';
-    document.getElementById('adm-total-users').textContent = userList.length;
+    document.getElementById('adm-total-users').textContent = liveUsers.length;
 
     // ── Render stores ──
     const storesEl = document.getElementById('adm-stores-list');
     if (storeList.length === 0) {
       storesEl.innerHTML = '<div class="adm-empty">No stores found</div>';
     } else {
-      storesEl.innerHTML = storeList.map(s => {
-        const storeOrders = orderList.filter(o => o.store_handle === s.handle);
-        return `<div class="adm-store-row">
-          <div class="adm-store-emoji">${esc(s.emoji || '🏪')}</div>
-          <div class="adm-store-info">
-            <div class="adm-store-name">${esc(s.brand_name)}</div>
-            <div class="adm-store-meta">
-              <span>@${esc(s.handle)}</span>
-              <span>·</span>
-              <span>${esc(s.category || '—')}</span>
-              <span>·</span>
-              <span>${esc(s.city || '—')}</span>
-              <span>·</span>
-              <span>${storeOrders.length} orders</span>
-            </div>
-          </div>
-          <div class="adm-store-actions">
-            <button class="adm-view-btn"
-                    onclick="adminOpenStore(${jsArg(s.handle)})">
-              View
-            </button>
-            <button class="adm-view-btn"
-                    style="background:var(--earth);"
-                    onclick="adminEditStore(${jsArg(s.handle)})">
-              Edit
-            </button>
-          </div>
-        </div>`;
-      }).join('');
+      const ordersByStore = {};
+      orderList.forEach(o => {
+        ordersByStore[o.store_handle] = (ordersByStore[o.store_handle] || 0) + 1;
+      });
+      storesEl.innerHTML =
+        (liveStores.length
+          ? liveStores.map(s => adminStoreRow(s, ordersByStore[s.handle] || 0)).join('')
+          : '<div class="adm-empty">No live stores</div>') +
+        (deletedStores.length
+          ? `<div class="adm-section-label">Deleted stores (${deletedStores.length})</div>` +
+            deletedStores.map(s => adminStoreRow(
+              s, ordersByStore[s.handle] || 0, deletedEmails.has(s.owner_email))).join('')
+          : '');
     }
 
     // ── Render orders ──
@@ -2060,20 +2052,22 @@ async function loadAdminData(opts = {}) {
     if (userList.length === 0) {
       usersEl.innerHTML = '<div class="adm-empty">No users yet</div>';
     } else {
-      usersEl.innerHTML = userList.map(u => {
-        const initial = u.name ? u.name.charAt(0).toUpperCase() : '?';
-        return `<div class="adm-user-row">
-          <div class="adm-user-av">${esc(initial)}</div>
-          <div class="adm-user-info">
-            <div class="adm-user-name">${esc(u.name || 'Unknown')}</div>
-            <div class="adm-user-meta">
-              ${esc(u.email || '—')} ·
-              ${esc(u.phone || '—')} ·
-              ${esc([u.area,u.city].filter(Boolean).join(', ') || '—')}
-            </div>
-          </div>
-        </div>`;
-      }).join('');
+      // Stores per owner: live, and deleted along with the user
+      const storeCount = {};
+      storeList.forEach(st => {
+        if (!st.owner_email) return;
+        const c = storeCount[st.owner_email] ||
+          (storeCount[st.owner_email] = { live: 0, withUser: 0 });
+        if (!st.deleted_at) c.live++;
+        else if (st.deleted_with_user) c.withUser++;
+      });
+      const count = u => storeCount[u.email] || { live: 0, withUser: 0 };
+      usersEl.innerHTML =
+        liveUsers.map(u => adminUserRow(u, count(u))).join('') +
+        (deletedUsers.length
+          ? `<div class="adm-section-label">Deleted users (${deletedUsers.length})</div>` +
+            deletedUsers.map(u => adminUserRow(u, count(u))).join('')
+          : '');
     }
 
     showToast('Admin data loaded ✓');
@@ -2089,6 +2083,120 @@ async function loadAdminData(opts = {}) {
     });
     showToast('Failed to load admin data');
   }
+}
+
+function fmtAdminDate(iso) {
+  return iso ? new Date(iso).toLocaleDateString('en-IN',
+    { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+}
+
+// One store row; deleted stores get Restore instead of View/Edit/Delete
+function adminStoreRow(s, orderCount, ownerDeleted) {
+  const deleted = !!s.deleted_at;
+  const h = jsArg(s.handle);
+  const actions = !deleted
+    ? `<button class="adm-view-btn" onclick="adminOpenStore(${h})">View</button>
+       <button class="adm-view-btn" style="background:var(--earth);" onclick="adminEditStore(${h})">Edit</button>
+       <button class="adm-view-btn adm-del-btn" onclick="adminDeleteStore(${h}, ${jsArg(s.brand_name || s.handle)})">Delete</button>`
+    : ownerDeleted
+      ? '<span class="adm-hint">Restore the owner first</span>'
+      : `<button class="adm-view-btn adm-restore-btn" onclick="adminRestoreStore(${h})">Restore</button>`;
+  const extra = deleted
+    ? `<span>·</span><span>${esc(s.owner_email || 'no owner')}</span>
+       <span>·</span><span>deleted ${esc(fmtAdminDate(s.deleted_at))}${s.deleted_with_user ? ' with its owner' : ''}</span>`
+    : '';
+  return `<div class="adm-store-row${deleted ? ' adm-deleted-row' : ''}">
+    <div class="adm-store-emoji">${esc(s.emoji || '🏪')}</div>
+    <div class="adm-store-info">
+      <div class="adm-store-name">${esc(s.brand_name)}${deleted ? ' <span class="adm-del-tag">Deleted</span>' : ''}</div>
+      <div class="adm-store-meta">
+        <span>@${esc(s.handle)}</span><span>·</span>
+        <span>${esc(s.category || '—')}</span><span>·</span>
+        <span>${esc(s.city || '—')}</span><span>·</span>
+        <span>${orderCount} orders</span>${extra}
+      </div>
+    </div>
+    <div class="adm-store-actions">${actions}</div>
+  </div>`;
+}
+
+function adminUserRow(u, count) {
+  const initial = u.name ? u.name.charAt(0).toUpperCase() : '?';
+  const deleted = !!u.deleted_at;
+  const plural = n => `${n} store${n !== 1 ? 's' : ''}`;
+  const storesTxt = deleted
+    ? `${plural(count.withUser)} deleted with them · ${esc(fmtAdminDate(u.deleted_at))}`
+    : plural(count.live);
+  let action = '';
+  if (deleted) {
+    action = `<button class="adm-view-btn adm-restore-btn" onclick="adminRestoreUser(${jsArg(u.email)})">Restore</button>`;
+  } else if (u.email && u.email !== ADMIN_EMAIL) {
+    action = `<button class="adm-view-btn adm-del-btn" onclick="adminDeleteUser(${jsArg(u.email)}, ${jsArg(u.name || u.email)}, ${count.live})">Delete</button>`;
+  }
+  return `<div class="adm-user-row${deleted ? ' adm-deleted-row' : ''}">
+    <div class="adm-user-av">${esc(initial)}</div>
+    <div class="adm-user-info">
+      <div class="adm-user-name">${esc(u.name || 'Unknown')}${deleted ? ' <span class="adm-del-tag">Deleted</span>' : ''}</div>
+      <div class="adm-user-meta">
+        ${esc(u.email || '—')} ·
+        ${esc(u.phone || '—')} ·
+        ${esc([u.area,u.city].filter(Boolean).join(', ') || '—')} ·
+        ${storesTxt}
+      </div>
+    </div>
+    <div class="adm-store-actions">${action}</div>
+  </div>`;
+}
+
+// ── Admin delete / restore (soft delete: nothing is removed) ──
+// The work runs in Postgres functions (supabase/admin-delete-restore.sql),
+// so each action is one transaction and the admin check is server-side.
+async function adminRpc(fn, args, okMsg) {
+  if (!isAdmin()) return null;
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) {
+    console.error(fn + ' error:', error);
+    showToast(error.message || 'Something went wrong — try again');
+    return null;
+  }
+  showToast(typeof okMsg === 'function' ? okMsg(data) : okMsg);
+  return { data };
+}
+
+async function adminDeleteStore(handle, name) {
+  if (!confirm(`Delete "${name}" (@${handle})?\n\nIt disappears for everyone, including its owner. ` +
+               `Products and orders are kept, and you can restore it from "Deleted stores".`)) return;
+  if (!await adminRpc('admin_delete_store', { p_handle: handle }, 'Store deleted')) return;
+  loadStores().catch(console.warn);
+  loadAdminData();
+}
+
+async function adminRestoreStore(handle) {
+  if (!confirm(`Restore @${handle}? It will be visible to everyone again.`)) return;
+  if (!await adminRpc('admin_restore_store', { p_handle: handle }, 'Store restored ✓')) return;
+  loadStores().catch(console.warn);
+  loadAdminData();
+}
+
+async function adminDeleteUser(email, name, liveStores) {
+  const storesLine = liveStores > 0
+    ? `Their ${liveStores} store${liveStores !== 1 ? 's' : ''} will be deleted too.`
+    : 'They have no live stores.';
+  if (!confirm(`Delete user ${name} (${email})?\n\n${storesLine} They will not be able to log in. ` +
+               `You can restore them from "Deleted users", which also brings back those stores.`)) return;
+  if (!await adminRpc('admin_delete_user', { p_email: email },
+    n => `User deleted${n ? ` with ${n} store${n !== 1 ? 's' : ''}` : ''}`)) return;
+  loadStores().catch(console.warn);
+  loadAdminData();
+}
+
+async function adminRestoreUser(email) {
+  if (!confirm(`Restore ${email}? They can log in again, and stores deleted along with them come back. ` +
+               `Stores you deleted separately stay deleted.`)) return;
+  if (!await adminRpc('admin_restore_user', { p_email: email },
+    n => `User restored${n ? ` with ${n} store${n !== 1 ? 's' : ''}` : ''} ✓`)) return;
+  loadStores().catch(console.warn);
+  loadAdminData();
 }
 
 function adminOpenStore(handle) {
@@ -4021,7 +4129,7 @@ async function publish(){
 
     // Insert store
     const { data: { user: authUser } } = await sb.auth.getUser();
-    const { error: storeError } = await sb.from('stores').insert({
+    const insertStore = () => sb.from('stores').insert({
       handle: NS.handle,
       brand_name: NS.brand_name,
       emoji: NS.emoji,
@@ -4032,6 +4140,13 @@ async function publish(){
       bg_idx: NS.bg_idx,
       owner_email: authUser ? authUser.email : (USER.email || '')
     });
+    let { error: storeError } = await insertStore();
+    // A deleted store keeps its handle but is hidden from the check above,
+    // so the clash shows up here as a unique violation (23505)
+    if (storeError?.code === '23505') {
+      NS.handle = NS.handle + '_' + Date.now().toString(36).slice(-4);
+      ({ error: storeError } = await insertStore());
+    }
     if (storeError) throw storeError;
 
     // Upload images + insert products
@@ -4823,7 +4938,10 @@ async function doLogin() {
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Logging in...';
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
   if (error) {
-    showAuthErr('login', error.message === 'Invalid login credentials' ? 'Wrong email or password' : error.message);
+    const msg = error.message === 'Invalid login credentials' ? 'Wrong email or password'
+      : /banned/i.test(error.message || '') ? 'This account has been removed by the admin.'
+      : error.message;
+    showAuthErr('login', msg);
     btn.disabled = false; btn.innerHTML = 'Log In';
   } else {
     closeAuthModal();
@@ -4978,10 +5096,19 @@ async function onAuthSuccess(user, showWelcome) {
   const emailToQuery = user.email || saved.email;
   const [profileRes, storesRes] = emailToQuery
     ? await Promise.all([
-        sb.from('seller_profiles').select('id, name, phone, area, city').eq('email', emailToQuery).single(),
+        sb.from('seller_profiles').select('*').eq('email', emailToQuery).single(),
         sb.from('stores').select('handle, brand_name').eq('owner_email', emailToQuery)
       ])
     : [{}, {}];
+
+  // Deleted by the admin: sign out (Supabase Auth also blocks new logins)
+  if (profileRes.data?.deleted_at && !isAdmin()) {
+    currentAuthUser = null;
+    await sb.auth.signOut();
+    onSignOut();
+    alert('This account has been removed by the admin.');
+    return;
+  }
 
   if (emailToQuery) {
     const profile = profileRes.data;

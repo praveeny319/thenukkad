@@ -1820,6 +1820,20 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
   font-family:var(--font-body);
   white-space:nowrap;
 }
+/* Admin delete / restore */
+.adm-del-btn{background:transparent;border:1.5px solid var(--rose);color:var(--rose);padding:calc(0.32rem - 1.5px) calc(0.7rem - 1.5px);}
+.adm-restore-btn{background:var(--leaf);color:var(--on-accent);}
+.adm-del-tag{display:inline-block;margin-left:0.4rem;padding:0.1rem 0.5rem;border-radius:100px;background:var(--ink-light);color:var(--paper);font-size:0.62rem;font-weight:700;vertical-align:middle;}
+.adm-deleted-row{opacity:0.72;border-style:dashed;}
+.adm-deleted-row:hover{opacity:1;}
+.adm-section-label{margin:1.4rem 0 0.6rem;font-size:0.72rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--ink-light);}
+.adm-hint{font-size:0.72rem;color:var(--ink-light);font-style:italic;white-space:nowrap;}
+.adm-user-info{min-width:0;}
+.adm-store-actions:empty{display:none;}
+@media (max-width:600px){
+  .adm-store-row,.adm-user-row{flex-wrap:wrap;}
+  .adm-store-row .adm-store-actions,.adm-user-row .adm-store-actions{width:100%;justify-content:flex-end;flex-wrap:wrap;}
+}
 .adm-toggle-btn{
   background:var(--surface);
   border:1.5px solid var(--border);
