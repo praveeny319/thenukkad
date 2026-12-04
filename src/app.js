@@ -4944,6 +4944,7 @@ async function doLogin() {
     showAuthErr('login', msg);
     btn.disabled = false; btn.innerHTML = 'Log In';
   } else {
+    btn.disabled = false; btn.innerHTML = 'Log In'; // ready for the next login
     closeAuthModal();
     // onAuthStateChange fires SIGNED_IN and calls onAuthSuccess — don't call it twice
     // Auth state change handles onAuthSuccess
@@ -4978,6 +4979,7 @@ async function doSignup() {
     const user = { name, email, phone, area, city, profileId: profile?.id || data.user?.id };
     localStorage.setItem('nukkad_user', JSON.stringify(user));
     USER = user;
+    btn.disabled = false; btn.innerHTML = 'Create Account'; // ready for next time
     closeAuthModal();
     showToast('Account created! Welcome to Nukkad 🌿');
     onAuthSuccess(data.user, true);
