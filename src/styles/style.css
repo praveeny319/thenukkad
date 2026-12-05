@@ -2465,3 +2465,15 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
 .crop-cancel{background:rgba(255,255,255,0.14);color:#fff;}
 .crop-done{background:var(--earth);color:var(--on-accent);}
 .crop-done:disabled{opacity:0.6;cursor:default;}
+
+/* ════ FOOTER ════ */
+.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:3rem;margin-bottom:2.5rem;}
+/* Tablets / large phones: brand on top, two link columns below */
+@media(max-width:768px){
+  .footer-grid{grid-template-columns:1fr 1fr;gap:2rem 1.5rem;}
+  .footer-grid>:first-child{grid-column:1 / -1;}
+}
+/* Small phones: everything in one column */
+@media(max-width:420px){
+  .footer-grid{grid-template-columns:1fr;gap:1.6rem;}
+}
