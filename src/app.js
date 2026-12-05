@@ -5702,3 +5702,9 @@ function closeNukkadStory() {
     overlay.style.display = 'none';
   }, 600);
 }
+
+// Footer copyright year: always the current year
+(function () {
+  const el = document.getElementById('footer-year');
+  if (el) el.textContent = new Date().getFullYear();
+})();
