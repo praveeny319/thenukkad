@@ -5603,14 +5603,14 @@ const STORY_LINES = [
   { text: 'That artisan whose craft',                 style: '',                   pause: 0 },
   { text: 'you can feel before you touch.',           style: 'accent',             pause: 0 },
   { text: 'The bakery that smells like',              style: '',                   pause: 0 },
-  { text: 'Sunday morning.',                          style: 'accent pause-after', pause: 400 },
+  { text: 'Sunday morning.',                          style: 'accent pause-after', pause: 800 },
   { text: 'They never needed a website.',             style: 'bold',               pause: 0 },
   { text: 'Their reputation was their storefront.',   style: '',                   pause: 0 },
-  { text: 'Their neighbourhood was their marketplace.', style: 'pause-after',      pause: 400 },
+  { text: 'Their neighbourhood was their marketplace.', style: 'pause-after',      pause: 800 },
   { text: 'Then the world moved online.',             style: 'bold',               pause: 0 },
-  { text: 'And somehow, they got left behind.',       style: 'accent pause-after', pause: 400 },
+  { text: 'And somehow, they got left behind.',       style: 'accent pause-after', pause: 800 },
   { text: "Not because they weren't good enough.",   style: '',                   pause: 0 },
-  { text: 'Because nobody built something for them.', style: 'bold pause-after',  pause: 600 },
+  { text: 'Because nobody built something for them.', style: 'bold pause-after',  pause: 1200 },
   { text: 'Until now.',                               style: 'accent bold',        pause: 0 },
 ];
 
@@ -5654,8 +5654,11 @@ function openNukkadStory() {
   }, 400));
 
   // Lines appear one by one
+  // Reading pace: each line stays alone long enough to be read
+  // (~230 words per minute), plus a short beat between lines.
   let delay = 1200;
-  const BASE_INTERVAL = 620;
+  const LINE_BEAT = 500;     // ms per line, regardless of length
+  const PER_WORD  = 260;     // ms per word
 
   STORY_LINES.forEach((line, i) => {
     storyTimers.push(setTimeout(() => {
@@ -5676,7 +5679,8 @@ function openNukkadStory() {
       }
     }, delay));
 
-    delay += BASE_INTERVAL + (line.pause || 0);
+    const words = line.text.trim().split(/\s+/).length;
+    delay += LINE_BEAT + words * PER_WORD + (line.pause || 0);
   });
 
   // End card appears after all lines
@@ -5684,7 +5688,7 @@ function openNukkadStory() {
     if (storySkipped) return;
     endCard.style.opacity = '1';
     endCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, delay + 600));
+  }, delay + 1000));
 }
 
 function closeNukkadStory() {
