@@ -5603,14 +5603,14 @@ const STORY_LINES = [
   { text: 'That artisan whose craft',                 style: '',                   pause: 0 },
   { text: 'you can feel before you touch.',           style: 'accent',             pause: 0 },
   { text: 'The bakery that smells like',              style: '',                   pause: 0 },
-  { text: 'Sunday morning.',                          style: 'accent pause-after', pause: 530 },
+  { text: 'Sunday morning.',                          style: 'accent pause-after', pause: 610 },
   { text: 'They never needed a website.',             style: 'bold',               pause: 0 },
   { text: 'Their reputation was their storefront.',   style: '',                   pause: 0 },
-  { text: 'Their neighbourhood was their marketplace.', style: 'pause-after',      pause: 530 },
+  { text: 'Their neighbourhood was their marketplace.', style: 'pause-after',      pause: 610 },
   { text: 'Then the world moved online.',             style: 'bold',               pause: 0 },
-  { text: 'And somehow, they got left behind.',       style: 'accent pause-after', pause: 530 },
+  { text: 'And somehow, they got left behind.',       style: 'accent pause-after', pause: 610 },
   { text: "Not because they weren't good enough.",   style: '',                   pause: 0 },
-  { text: 'Because nobody built something for them.', style: 'bold pause-after',  pause: 800 },
+  { text: 'Because nobody built something for them.', style: 'bold pause-after',  pause: 920 },
   { text: 'Until now.',                               style: 'accent bold',        pause: 0 },
 ];
 
@@ -5655,10 +5655,10 @@ function openNukkadStory() {
 
   // Lines appear one by one
   // Reading pace: each line stays alone long enough to be read
-  // (~340 words per minute), plus a short beat between lines.
+  // (~300 words per minute), plus a short beat between lines.
   let delay = 1200;
-  const LINE_BEAT = 330;     // ms per line, regardless of length
-  const PER_WORD  = 175;     // ms per word
+  const LINE_BEAT = 380;     // ms per line, regardless of length
+  const PER_WORD  = 200;     // ms per word
 
   STORY_LINES.forEach((line, i) => {
     storyTimers.push(setTimeout(() => {
@@ -5688,7 +5688,7 @@ function openNukkadStory() {
     if (storySkipped) return;
     endCard.style.opacity = '1';
     endCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, delay + 700));
+  }, delay + 800));
 }
 
 function closeNukkadStory() {
