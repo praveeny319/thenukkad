@@ -4,8 +4,10 @@
             z-index:9999;
             background:#0d0905;
             flex-direction:column;
-            align-items:center;justify-content:center;
-            padding:2rem;cursor:pointer;
+            align-items:center;justify-content:flex-start;
+            overflow-y:auto;-webkit-overflow-scrolling:touch;
+            padding:clamp(2.75rem,7vh,3.5rem) 1.25rem clamp(1.5rem,4vh,2rem);
+            cursor:pointer;
             opacity:0;transition:opacity 0.6s ease;">
 
   <!-- Skip hint -->
@@ -20,6 +22,7 @@
   <!-- Story container -->
   <div id="ns-content"
        style="max-width:560px;width:100%;
+              margin:auto 0;
               text-align:center;">
 
     <!-- Logo mark -->
@@ -28,7 +31,7 @@
                 font-size:1rem;font-weight:700;
                 letter-spacing:3px;text-transform:uppercase;
                 color:rgba(255,255,255,0.35);
-                margin-bottom:3rem;
+                margin-bottom:clamp(1rem,4vh,3rem);
                 opacity:0;transition:opacity 0.8s ease;">
       NUKKAD ·
     </div>
@@ -41,9 +44,9 @@
     <!-- End card — hidden until the end -->
     <div id="ns-end-card"
          style="opacity:0;transition:opacity 1s ease;
-                margin-top:2.5rem;">
+                margin-top:clamp(1rem,3vh,2.5rem);">
       <div style="font-family:var(--font-display);
-                  font-size:clamp(2rem,5vw,3rem);
+                  font-size:clamp(1.6rem,min(5vw,5vh),3rem);
                   font-weight:700;color:white;
                   margin-bottom:0.5rem;line-height:1.1;">
         Nukkad.
@@ -52,7 +55,7 @@
                   color:rgba(255,255,255,0.6);
                   font-family:var(--font-body);
                   font-weight:400;line-height:1.7;
-                  margin-bottom:2rem;">
+                  margin-bottom:clamp(1rem,3vh,2rem);">
         Your store. Your neighbourhood. Your customers.<br>
         <em style="color:rgba(255,255,255,0.4);
                    font-style:italic;">

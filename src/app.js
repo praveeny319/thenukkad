@@ -5642,6 +5642,7 @@ function openNukkadStory() {
   });
 
   // Show overlay
+  overlay.scrollTop = 0;
   overlay.style.display = 'flex';
   requestAnimationFrame(() => {
     overlay.style.opacity = '1';
@@ -5662,6 +5663,8 @@ function openNukkadStory() {
       const el = document.getElementById('ns-line-' + i);
       if (!el) return;
       el.classList.add('visible');
+      // On short screens the story scrolls: keep the newest line in view
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
       // Dim all previous lines slightly
       for (let j = 0; j < i; j++) {
@@ -5680,6 +5683,7 @@ function openNukkadStory() {
   storyTimers.push(setTimeout(() => {
     if (storySkipped) return;
     endCard.style.opacity = '1';
+    endCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, delay + 600));
 }
 

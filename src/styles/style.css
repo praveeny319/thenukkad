@@ -1538,11 +1538,12 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
   transform: translateY(10px);
   transition: opacity 0.7s ease, transform 0.7s ease;
   font-family: var(--font-display);
-  font-size: clamp(1.1rem, 3vw, 1.55rem);
+  /* Scale with screen height too, so all 15 lines + end card fit */
+  font-size: clamp(0.95rem, min(3vw, 2.4vh), 1.55rem);
   font-weight: 500;
   color: rgba(255,255,255,0.75);
-  line-height: 1.8;
-  padding: 0.1rem 0;
+  line-height: 1.45;
+  padding: 0.05rem 0;
 }
 .ns-line.visible {
   opacity: 1;
@@ -1560,7 +1561,7 @@ body{font-family:var(--font-body);background:var(--paper);color:var(--ink);overf
   font-weight: 700;
 }
 .ns-line.pause-after {
-  margin-bottom: 1.2rem;
+  margin-bottom: clamp(0.35rem, 1.5vh, 1.2rem);
 }
 
 /* ════ AI PRODUCT BUILDER ════ */
