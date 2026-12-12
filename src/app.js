@@ -4071,7 +4071,9 @@ function collectProds(){
 function buildPreview(){
   const bgColors=BG[NS.bg_idx];
   const bg=`linear-gradient(135deg, ${bgColors[0]}, ${bgColors[1]}, ${bgColors[2]}, ${bgColors[3]})`;
-  const h=NS.brand_name.toLowerCase().replace(/[^a-z0-9]/g,'');
+  let h=NS.brand_name.toLowerCase().replace(/[^a-z0-9]/g,'');
+  // Non-Latin brand names (e.g. Marathi) clean to '' — fall back to a stable generated handle
+  if(!h) h=NS.handle||('store'+Math.random().toString(36).slice(2,8));
   NS.handle=h;
   const prodsH=NSProducts.map(p=>`
     <div class="pv-prod">
