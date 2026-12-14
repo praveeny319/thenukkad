@@ -167,6 +167,101 @@ function waPhone(raw) {
   return digits;
 }
 
+
+// ── WhatsApp handoff + order persistence ──
+// Phones/tablets: navigate the current tab (a new tab leaves a blank
+// about:blank tab behind in Chrome). Desktop: keep opening a new tab.
+function isMobileDevice() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS
+}
+function openWhatsApp(url) {
+  if (isMobileDevice()) window.location.href = url;
+  else window.open(url, '_blank');
+}
+
+const PENDING_ORDERS_KEY = 'nukkad_pending_orders';
+const PENDING_MAX_ATTEMPTS = 5;
+const PENDING_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function newOrderId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+  });
+}
+function readPendingOrders() {
+  try { return JSON.parse(localStorage.getItem(PENDING_ORDERS_KEY) || '[]'); }
+  catch (e) { return []; }
+}
+function writePendingOrders(list) {
+  try {
+    if (list.length) localStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(list));
+    else localStorage.removeItem(PENDING_ORDERS_KEY);
+  } catch (e) { console.error('Pending orders storage error:', e); }
+}
+function dropPendingOrder(id) {
+  writePendingOrders(readPendingOrders().filter(o => o.row.id !== id));
+}
+
+// Insert one order row. Returns true if it is saved (a duplicate id
+// counts as saved). Never throws.
+async function insertOrderRow(row) {
+  try {
+    let { error } = await sb.from('orders').insert(row);
+    // id column is not a uuid — retry once without the client id
+    if (error && error.code === '22P02') {
+      const { id, ...noId } = row;
+      ({ error } = await sb.from('orders').insert(noId));
+    }
+    if (!error || error.code === '23505') return true;
+    console.error('Order save failed:', error);
+  } catch (e) {
+    console.error('Order save failed:', e);
+  }
+  return false;
+}
+
+// Queue the order locally first, then save it. It leaves the queue
+// only once saved, so a closed tab or dead network can't lose it.
+async function saveOrder(row) {
+  const list = readPendingOrders();
+  list.push({ row, attempts: 0, createdAt: Date.now() });
+  writePendingOrders(list);
+  const ok = await insertOrderRow(row);
+  if (ok) dropPendingOrder(row.id);
+  return ok;
+}
+
+// Wait for the save, but never keep the buyer from WhatsApp for long.
+// Only needed on phones, where we navigate away from the page.
+async function saveOrderBeforeLeaving(row) {
+  const saving = saveOrder(row);
+  if (isMobileDevice()) {
+    await Promise.race([saving, new Promise(r => setTimeout(r, 1500))]);
+  }
+}
+
+let _flushingOrders = false;
+async function flushPendingOrders() {
+  if (_flushingOrders || navigator.onLine === false) return;
+  _flushingOrders = true;
+  try {
+    for (const item of readPendingOrders()) {
+      const stale = Date.now() - item.createdAt > PENDING_MAX_AGE || item.attempts >= PENDING_MAX_ATTEMPTS;
+      if (stale) { dropPendingOrder(item.row.id); continue; }
+      if (await insertOrderRow(item.row)) { dropPendingOrder(item.row.id); continue; }
+      writePendingOrders(readPendingOrders().map(o =>
+        o.row.id === item.row.id ? { ...o, attempts: o.attempts + 1 } : o));
+    }
+  } finally { _flushingOrders = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') flushPendingOrders();
+});
+setTimeout(flushPendingOrders, 3000);
+
 // ═══════════════════════════════════
 // STATE
 // ═══════════════════════════════════
@@ -3298,13 +3393,16 @@ function prefillEnq(name) {
   document.querySelector('.enq-box').scrollIntoView({behavior:'smooth'});
 }
 
-function submitEnq() {
+let _enqSending = false;
+async function submitEnq() {
   const name = document.getElementById('eq-name').value.trim();
   const phone = document.getElementById('eq-phone').value.trim();
   const prod = document.getElementById('eq-prod').value.trim();
   const note = document.getElementById('eq-note').value.trim();
 
   if (!name || !phone) { showToast('Please fill your name & number 🙏'); return; }
+  if (_enqSending) return; // ignore double taps while the order saves
+  _enqSending = true;
 
   // Build message and open WhatsApp FIRST
   const msg = encodeURIComponent(
@@ -3317,14 +3415,8 @@ function submitEnq() {
   );
 
   const wa = waPhone(curStore.whatsapp);
-  window.open(`https://wa.me/${wa}?text=${msg}`, '_blank');
-
-  document.getElementById('enq-sheet-form').style.display = 'none';
-  document.getElementById('enq-success').style.display = 'block';
-  setTimeout(() => closeEnqSheet(), 2500);
-
-  // Log to Supabase in background — no await
-  sb.from('orders').insert({
+  const enqRow = {
+    id: newOrderId(),
     store_handle: curStore.handle,
     store_name: curStore.brand_name,
     store_id: curStore.id || null,
@@ -3336,7 +3428,14 @@ function submitEnq() {
     product_name: prod || 'General enquiry',
     product_price: '—',
     status: 'pending'
-  }).catch(err => console.error('Enquiry log:', err));
+  };
+  await saveOrderBeforeLeaving(enqRow);
+  openWhatsApp(`https://wa.me/${wa}?text=${msg}`);
+  _enqSending = false;
+
+  document.getElementById('enq-sheet-form').style.display = 'none';
+  document.getElementById('enq-success').style.display = 'block';
+  setTimeout(() => closeEnqSheet(), 2500);
 
   // Save to buyer localStorage
   const existing = getBuyer() || {};
@@ -3536,17 +3635,9 @@ async function buyerSendOrder() {
 
   const phone = waPhone(curStore.whatsapp);
 
-  // Open WhatsApp IMMEDIATELY — no waiting
-  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
-
-  // Close sheet instantly
-  closeBuyerFlow();
-  btn.disabled = false;
-  btn.innerHTML = '💬 Send order on WhatsApp';
-  showToast('Order sent! 🎉');
-
-  // Log to Supabase in background — no await
-  sb.from('orders').insert({
+  // Save the order (capped wait on phones), then open WhatsApp
+  await saveOrderBeforeLeaving({
+    id: newOrderId(),
     store_handle: curStore.handle,
     store_name: curStore.brand_name,
     store_id: curStore.id || null,
@@ -3558,11 +3649,14 @@ async function buyerSendOrder() {
     product_name: po?.productName || 'Order',
     product_price: po?.price || '—',
     status: 'pending'
-  }).then(() => {
-    console.log('Order logged');
-  }).catch(err => {
-    console.error('Order log error:', err);
   });
+  openWhatsApp(`https://wa.me/${phone}?text=${msg}`);
+
+  // Close sheet instantly
+  closeBuyerFlow();
+  btn.disabled = false;
+  btn.innerHTML = '💬 Send order on WhatsApp';
+  showToast('Order sent! 🎉');
 }
 
 function buyerEditDetails() {
@@ -3849,7 +3943,7 @@ function shareStore() {
 function whatsappStore() {
   const link = window.location.origin + window.location.pathname + '?store=' + curStore.handle;
   const msg = encodeURIComponent(`Hey! Check out ${curStore.brand_name} on Nukkad 🌿\n\n${link}\n\n${curStore.tagline}`);
-  window.open('https://wa.me/?text=' + msg, '_blank');
+  openWhatsApp('https://wa.me/?text=' + msg);
 }
 
 // ═══════════════════════════════════
@@ -4202,7 +4296,7 @@ function copySuccessLink(){
 function successWA(){
   const url = window.location.origin + window.location.pathname + '?store=' + NS.handle;
   const msg=encodeURIComponent(`Hey! I just created my store on Nukkad 🌿\n\nShop here: ${url}\n\n${NS.tagline}`);
-  window.open('https://wa.me/?text='+msg,'_blank');
+  openWhatsApp('https://wa.me/?text='+msg);
 }
 function viewNewStore(){
   document.getElementById('success-ov').classList.remove('show');
