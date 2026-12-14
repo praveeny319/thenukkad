@@ -3650,6 +3650,16 @@ async function buyerSendOrder() {
     product_price: po?.price || '—',
     status: 'pending'
   });
+  // Cart orders: empty the cart quietly BEFORE leaving the page, so a
+  // back/forward-cache restore on return still shows an empty cart
+  if (po?.isCart) {
+    _cart = [];
+    _cartStoreHandle = null;
+    closeCart();
+    updateCartFab();
+    updateCartButtons();
+    document.getElementById('cart-fab').classList.remove('visible');
+  }
   openWhatsApp(`https://wa.me/${phone}?text=${msg}`);
 
   // Close sheet instantly
