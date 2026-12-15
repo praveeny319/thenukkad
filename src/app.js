@@ -1374,13 +1374,18 @@ function deleteCoverSlot(slotIdx) {
 }
 
 async function handleCoverPhotoUpload(event) {
-  const file = event.target.files[0];
-  if (!file || !curStore) return;
+  const picked = event.target.files[0];
   event.target.value = '';
+  if (!picked || !curStore) return;
+  // Same square crop as product photos, so every
+  // cover tile is filled edge to edge (no bars)
+  const file = await cropProductPhoto(picked);
+  if (!file) return;
   showToast('Processing photo…');
   try {
-    const processed = await processProductImage(file, 600, 0.88);
-    const fileName = `covers/${curStore.handle}_${Date.now()}_${_coverSlotIdx}.jpg`;
+    const processed = file._cropped ? file :
+      await processProductImage(file, 600, 0.88);
+    const fileName = `covers/${curStore.handle}_${Date.now()}_${_coverSlotIdx}.${cropExt(processed)}`;
     const { error: upErr } = await sb.storage
       .from('product-images')
       .upload(fileName, processed, { upsert: true });
