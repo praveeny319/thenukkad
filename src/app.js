@@ -286,51 +286,34 @@ let productImageFiles = {}; // { prodId: File }
 // ═══════════════════════════════════
 // INIT
 // ═══════════════════════════════════
-// Landing page sample-store cards: every live store, so Praveen can
-// demo any of them without logging in. Fetched once, never blocks render;
-// the two cards in home.html stay if the fetch fails.
+// Landing page sample-store cards: fetch logo + name once, never blocks render
 async function loadSampleStoreCards() {
   try {
     const rows = await proxyFetch(
-      '/rest/v1/stores?select=handle,brand_name,logo_url,deleted_at,products(count)');
+      '/rest/v1/stores?handle=in.(hotheadz,eatfit)' +
+      '&select=handle,brand_name,logo_url');
     if (!Array.isArray(rows)) return;
-    const live = rows.filter(r => r.handle && !r.deleted_at);
-    if (!live.length) return;
-    // Biggest stores first: the best ones to show
-    const count = r => (r.products && r.products[0] && r.products[0].count) || 0;
-    live.sort((a, b) => count(b) - count(a));
-    const wrap = document.getElementById('lp-sample-cards');
-    if (!wrap) return;
-    wrap.textContent = '';
-    live.forEach(r => {
-      const name = r.brand_name || r.handle;
-      const card = document.createElement('a');
-      card.className = 'lp-sample-card';
-      card.dataset.handle = r.handle;
-      card.href = '/?store=' + encodeURIComponent(r.handle);
-      card.addEventListener('click', e => {
-        e.preventDefault();
-        ensureStoreLoaded(r.handle)
-          .then(st => { if (st) openStore(r.handle); else showToast('Store not found'); })
-          .catch(() => showToast('Could not load store'));
-      });
-      const logoEl = document.createElement('span');
-      logoEl.className = 'lp-sample-logo';
-      logoEl.textContent = [...name.trim()][0]?.toUpperCase() || '?';
-      const nameEl = document.createElement('span');
-      nameEl.className = 'lp-sample-name';
-      nameEl.textContent = name;
-      card.append(logoEl, nameEl);
+    rows.forEach(r => {
+      const card = document.querySelector(
+        '.lp-sample-card[data-handle="' + r.handle + '"]');
+      if (!card) return;
+      const nameEl = card.querySelector('.lp-sample-name');
+      const logoEl = card.querySelector('.lp-sample-logo');
+      if (r.brand_name) {
+        nameEl.textContent = r.brand_name;
+        if (!r.logo_url) logoEl.textContent =
+          r.brand_name.trim().charAt(0).toUpperCase();
+      }
       if (r.logo_url) {
         const img = new Image();
-        img.alt = name;
-        img.decoding = 'async'; // decode off the main thread
-        // Not lazy: a lazy image that isn't on the page yet may never load
-        img.onload = () => { logoEl.textContent = ''; logoEl.appendChild(img); };
+        img.alt = r.brand_name || '';
+        img.onload = () => {
+          logoEl.textContent = '';
+          logoEl.appendChild(img);
+        };
         img.src = safeUrl(r.logo_url)
           .replace(/&amp;/g, '&').replace(/&#39;/g, '%27');
       }
-      wrap.appendChild(card);
     });
   } catch (e) {
     console.warn('Sample stores:', e);
@@ -644,12 +627,18 @@ async function loadStores() {
     const { data: storesData, error } =
       await Promise.race([fetchReq, timeout]);
     if (error) throw error;
-    // Real stores only: Explore is public, so no demo (SEEDS) stores.
-    // Deleted stores only reach the admin; they belong in the admin panel
-    allStores = (storesData || []).filter(s => !s.deleted_at);
+    const dbHandles = (storesData || [])
+      .map(s => s.handle);
+    const seedsToShow = SEEDS.filter(
+      s => !dbHandles.includes(s.handle));
+    allStores = [
+      // Deleted stores only reach the admin; they belong in the admin panel
+      ...(storesData || []).filter(s => !s.deleted_at),
+      ...seedsToShow
+    ];
   } catch(e) {
     console.error('Supabase load error:', e);
-    allStores = []; // never show demo stores as if they were real
+    allStores = [...SEEDS];
   }
   filteredStores = [...allStores];
   renderMarket(filteredStores);
@@ -864,7 +853,7 @@ function renderMarket(stores) {
   grid.innerHTML = stores.map(s => {
     const bgColors = BG[s.bg_idx ?? 0];
     const bg = `linear-gradient(145deg, ${bgColors[0]}, ${bgColors[1]}, ${bgColors[2]}, ${bgColors[3]})`;
-    const n = (s.products || []).filter(p => !p.is_hidden).length;
+    const n = (s.products || []).length;
     return `<div class="store-card" onclick="openStore(${jsArg(s.handle)})">
       <div class="sc-cover" style="background:${bg}"><div class="sc-avatar">${s.logo_url ? `<img src="${safeUrl(s.logo_url)}" alt="${esc(s.brand_name)}" loading="lazy">` : esc(s.emoji)}</div></div>
       <div class="sc-body">
@@ -893,14 +882,12 @@ function doFilter(cat, el) {
 function doSearch() {
   const q = document.getElementById('search-inp').value.trim().toLowerCase();
   if (!q) { filteredStores = [...allStores]; renderMarket(filteredStores); return; }
-  // Every word must match somewhere: "cake thane" finds a Thane baker
-  const words = q.split(/\s+/);
-  filteredStores = allStores.filter(s => {
-    const text = [s.brand_name, s.handle, s.tagline, s.category, s.city,
-      ...(s.products || []).filter(p => !p.is_hidden).map(p => p.name)]
-      .filter(Boolean).join(' ').toLowerCase();
-    return words.every(w => text.includes(w));
-  });
+  filteredStores = allStores.filter(s =>
+    s.brand_name.toLowerCase().includes(q) ||
+    s.tagline.toLowerCase().includes(q) ||
+    s.category.toLowerCase().includes(q) ||
+    (s.products||[]).some(p => p.name.toLowerCase().includes(q))
+  );
   renderMarket(filteredStores);
 }
 

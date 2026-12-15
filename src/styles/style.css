@@ -40,12 +40,11 @@
   --hero-bg:#0E0B09;
   --nav-bg:rgba(14,11,9,0.85);
 }
-:root[data-theme="dark"] body{background:var(--paper);}
-/* Corner glow on its own fixed layer: background-attachment:fixed made
-   the browser repaint the whole page on every scroll frame (laggy) */
-:root[data-theme="dark"] body::before{
-  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse 70% 40% at 100% 0%,rgba(255,138,61,0.10),transparent 70%);
+:root[data-theme="dark"] body{
+  background:
+    radial-gradient(ellipse 70% 40% at 100% 0%,rgba(255,138,61,0.10),transparent 70%),
+    var(--paper);
+  background-attachment:fixed;
 }
 :root[data-theme="dark"] #toast{background:#F5EFE9;color:#0E0B09;}
 
@@ -2312,8 +2311,6 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
 }
 .lp-sample-cards{
   display:flex;justify-content:center;
-  /* Every store visible at once: cards wrap onto new rows */
-  flex-wrap:wrap;
   gap:0.9rem;
   margin-top:1.1rem;
   width:100%;max-width:100%;
@@ -2322,18 +2319,19 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
   display:flex;flex-direction:column;
   align-items:center;justify-content:center;
   gap:0.6rem;
-  flex:0 0 130px;min-width:0;min-height:44px;
+  flex:0 1 150px;min-width:0;min-height:44px;
   padding:1rem 0.6rem;
   background:rgba(255,255,255,0.05);
   border:1px solid rgba(255,255,255,0.12);
   border-radius:16px;
-  box-shadow:0 3px 10px rgba(0,0,0,0.22); /* light: 11 cards */
+  box-shadow:0 6px 20px rgba(0,0,0,0.25);
   text-decoration:none;cursor:pointer;
-  transition:transform 0.2s,border-color 0.2s;
+  transition:transform 0.2s,box-shadow 0.2s,border-color 0.2s;
 }
 .lp-sample-card:hover{
   transform:translateY(-4px);
   border-color:rgba(200,144,42,0.5);
+  box-shadow:0 12px 28px rgba(0,0,0,0.35);
 }
 .lp-sample-logo{
   width:64px;height:64px;border-radius:50%;
@@ -2388,9 +2386,8 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
   .lp-explore{margin:0;}
   .lp-btn-explore{min-height:44px;padding:clamp(0.5rem,1.4svh,0.8rem) 1.6rem;}
   .lp-explore-cap{margin-top:clamp(0.3rem,1svh,0.8rem);}
-  .lp-sample-cards{margin-top:clamp(0.4rem,1.4svh,1.1rem);gap:0.6rem;}
+  .lp-sample-cards{margin-top:clamp(0.4rem,1.4svh,1.1rem);gap:0.75rem;}
   .lp-sample-card{
-    flex-basis:calc((100% - 1.2rem) / 3); /* 3 per row on phones */
     padding:clamp(0.4rem,1.5svh,1rem) 0.5rem;
     gap:clamp(0.3rem,0.9svh,0.6rem);
   }
