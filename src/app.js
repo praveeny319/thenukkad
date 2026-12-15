@@ -21,15 +21,6 @@ function adminIsOwner(handle) {
 // ═══════════════════════════════════
 const PROXY_BASE = 'https://thenukkad.store/api';
 
-// Short store link: thenukkad.store/<handle>
-// (404.html forwards it to /?store=<handle>)
-function storeLink(handle) {
-  return window.location.origin + '/' + handle;
-}
-
-// Paths that are real on the site, so they can't be store links
-const RESERVED_HANDLES = ['api', 'src', 'supabase', 'dev', 'admin', 'index', 'www'];
-
 async function proxyFetch(path) {
   const res = await fetch(PROXY_BASE + path, {
     method: 'GET',
@@ -655,7 +646,7 @@ function showPg(name) {
     localStorage.setItem('nukkad_last_page',
       JSON.stringify({ page: name }));
   }
-  history.pushState({page: name}, '', '/?page=' + name);  // ← ADDED THIS
+  history.pushState({page: name}, '', '?page=' + name);  // ← ADDED THIS
   document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
   document.getElementById('pg-' + name).classList.add('on');
   document.getElementById('bottom-nav').style.display = name === 'create' ? 'none' : 'flex';
@@ -1100,7 +1091,7 @@ async function openStore(handle) {
   if (_eqProd) _eqProd.value = '';
   if (_eqNote) _eqNote.value = '';
 
-  history.pushState({page:'store', store: handle}, '', `/${handle}`);
+  history.pushState({page:'store', store: handle}, '', `?page=store&store=${handle}`);
   document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
   document.getElementById('pg-store').classList.add('on');
   document.getElementById('bottom-nav').style.display = 'flex';
@@ -2560,10 +2551,12 @@ async function generateStoryCard() {
   const ctx = canvas.getContext('2d');
 
   // Generate QR first
-  const storeUrl = storeLink(curStore?.handle || '');
+  const storeUrl = window.location.origin +
+    window.location.pathname +
+    '?store=' + (curStore?.handle || '');
 
   const productUrl = _storyCardProduct?.id
-    ? storeUrl + '?product=' + _storyCardProduct.id
+    ? storeUrl + '&product=' + _storyCardProduct.id
     : storeUrl;
 
   const qrUrl = _storyCardType === 'product'
@@ -3028,7 +3021,7 @@ function downloadStoryCard() {
 
 function copyStoreLink() {
   if (!curStore) return;
-  const link = storeLink(curStore.handle);
+  const link = window.location.origin + window.location.pathname + '?store=' + curStore.handle;
   navigator.clipboard?.writeText(link).catch(() => {});
   showToast('Store link copied! 🔗');
 }
@@ -3387,7 +3380,7 @@ function openProductDetail(handle, productId) {
   history.pushState(
     {page:'product', store:handle, product:productId},
     '',
-    `/${handle}?product=${productId}`
+    `?page=store&store=${handle}&product=${productId}`
   );
   window.scrollTo(0,0);
 }
@@ -3957,13 +3950,13 @@ function closeEnqSheet() {
 }
 
 function shareStore() {
-  const link = storeLink(curStore.handle);
+  const link = window.location.origin + window.location.pathname + '?store=' + curStore.handle;
   navigator.clipboard?.writeText(link).catch(()=>{});
   showToast('Link copied! 🔗');
 }
 
 function whatsappStore() {
-  const link = storeLink(curStore.handle);
+  const link = window.location.origin + window.location.pathname + '?store=' + curStore.handle;
   const msg = encodeURIComponent(`Hey! Check out ${curStore.brand_name} on Nukkad 🌿\n\n${link}\n\n${curStore.tagline}`);
   openWhatsApp('https://wa.me/?text=' + msg);
 }
@@ -4190,8 +4183,6 @@ function buildPreview(){
   let h=NS.brand_name.toLowerCase().replace(/[^a-z0-9]/g,'');
   // Non-Latin brand names (e.g. Marathi) clean to '' — fall back to a stable generated handle
   if(!h) h=NS.handle||('store'+Math.random().toString(36).slice(2,8));
-  // Can't share a link with a real site path (e.g. /api)
-  if(RESERVED_HANDLES.includes(h)) h=h+'store';
   NS.handle=h;
   const prodsH=NSProducts.map(p=>`
     <div class="pv-prod">
@@ -4223,7 +4214,7 @@ function buildPreview(){
           <div style="font-size:0.68rem;color:var(--ink-light);margin-bottom:0.12rem">Your store link</div>
           <div class="pv-link-text">thenukkad.store/${h}</div>
         </div>
-        <button class="pv-copy" onclick="navigator.clipboard?.writeText(storeLink('${h}'));showToast('Copied! 🔗')">Copy</button>
+        <button class="pv-copy" onclick="navigator.clipboard?.writeText('https://thenukkad.store/?store=${h}');showToast('Copied! 🔗')">Copy</button>
       </div>
       <p style="font-size:0.76rem;color:var(--ink-light);text-align:center">Happy with it? Hit Publish to go live 🚀</p>
     </div>`;
@@ -4313,12 +4304,12 @@ async function publish(){
 }
 
 function copySuccessLink(){
-  const url = storeLink(NS.handle);
+  const url = window.location.origin + window.location.pathname + '?store=' + NS.handle;
   navigator.clipboard?.writeText(url).catch(()=>{});
   showToast('Link copied! 🔗');
 }
 function successWA(){
-  const url = storeLink(NS.handle);
+  const url = window.location.origin + window.location.pathname + '?store=' + NS.handle;
   const msg=encodeURIComponent(`Hey! I just created my store on Nukkad 🌿\n\nShop here: ${url}\n\n${NS.tagline}`);
   openWhatsApp('https://wa.me/?text='+msg);
 }
@@ -4889,7 +4880,7 @@ async function showQR() {
     showToast('QR could not be loaded, check your connection');
     return;
   }
-  const url = storeLink(handle);
+  const url = window.location.origin + window.location.pathname + '?store=' + handle;
   document.getElementById('qr-url-label').textContent = url;
   document.getElementById('qr-canvas').innerHTML = '';
   new QRCode(document.getElementById('qr-canvas'), {
@@ -5301,7 +5292,7 @@ async function logOut() {
   USER = { name:'', email:'', phone:'', area:'', city:'' };
   closePanel();
   showToast('Logged out successfully');
-  history.replaceState({page:'home'}, '', '/?page=home');
+  history.replaceState({page:'home'}, '', '?page=home');
   showPg('home');
 }
 
