@@ -10,17 +10,17 @@
     <div class="auth-body">
 
       <!-- LOGIN FORM -->
-      <div id="auth-login-form">
+      <form id="auth-login-form" novalidate onsubmit="event.preventDefault();doLogin()">
         <div class="auth-title serif">Welcome back 👋</div>
         <div class="auth-sub">Log in to manage your store</div>
         <div class="auth-field">
           <label class="auth-label">Email Address</label>
-          <input type="email" class="auth-input" id="login-email" placeholder="you@email.com">
+          <input type="email" class="auth-input" id="login-email" name="email" autocomplete="username" placeholder="you@email.com">
         </div>
         <div class="auth-field">
           <label class="auth-label">Password</label>
 <div style="position:relative;">
-  <input type="password" class="auth-input" id="login-pass" placeholder="Your password" onkeydown="if(event.key==='Enter')doLogin()" style="padding-right:2.8rem;">
+  <input type="password" class="auth-input" id="login-pass" name="password" autocomplete="current-password" placeholder="Your password" style="padding-right:2.8rem;">
   <button type="button" onclick="togglePass('login-pass',this)" style="position:absolute;right:0.8rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--ink-light);">👁️</button>
 </div>
         </div>
@@ -28,10 +28,10 @@
           <span onclick="switchAuthTab('forgot')" style="font-size:0.78rem;color:var(--earth);cursor:pointer;font-weight:600;">Forgot password?</span>
         </div>
         <div class="auth-err" id="login-err"></div>
-        <button class="auth-btn" id="login-btn" onclick="doLogin()">Log In</button>
+        <button type="submit" class="auth-btn" id="login-btn">Log In</button>
         <div class="auth-switch"><span onclick="switchAuthTab('otp')">Log in with an email code instead</span></div>
         <div class="auth-switch">Don't have an account? <span onclick="switchAuthTab('signup')">Sign up free</span></div>
-      </div>
+      </form>
 
       <!-- EMAIL CODE (OTP) LOGIN: step 1 email, step 2 code -->
       <div id="auth-otp-form" style="display:none;">
@@ -52,20 +52,20 @@
       </div>
 
       <!-- SIGNUP FORM -->
-      <div id="auth-signup-form" style="display:none;">
+      <form id="auth-signup-form" style="display:none;" novalidate onsubmit="event.preventDefault();doSignup()">
         <div class="auth-title serif">Create your account 🌿</div>
         <div class="auth-sub">Join Nukkad and start selling</div>
         <div class="auth-field">
           <label class="auth-label">Full Name</label>
-          <input type="text" class="auth-input" id="signup-name" placeholder="e.g. Priya Sharma">
+          <input type="text" class="auth-input" id="signup-name" name="name" autocomplete="name" placeholder="e.g. Priya Sharma">
         </div>
         <div class="auth-field">
           <label class="auth-label">Email Address</label>
-          <input type="email" class="auth-input" id="signup-email" placeholder="you@email.com">
+          <input type="email" class="auth-input" id="signup-email" name="email" autocomplete="username" placeholder="you@email.com">
         </div>
         <div class="auth-field">
           <label class="auth-label">WhatsApp Number</label>
-          <input type="tel" class="auth-input" id="signup-phone" placeholder="e.g. 98765 43210">
+          <input type="tel" class="auth-input" id="signup-phone" name="phone" autocomplete="tel" placeholder="e.g. 98765 43210">
         </div>
         <div class="auth-field">
           <label class="auth-label">Area</label>
@@ -78,14 +78,14 @@
         <div class="auth-field">
           <label class="auth-label">Password</label>
 <div style="position:relative;">
-  <input type="password" class="auth-input" id="signup-pass" placeholder="Min 6 characters" onkeydown="if(event.key==='Enter')doSignup()" style="padding-right:2.8rem;">
+  <input type="password" class="auth-input" id="signup-pass" name="password" autocomplete="new-password" placeholder="Min 6 characters" style="padding-right:2.8rem;">
   <button type="button" onclick="togglePass('signup-pass',this)" style="position:absolute;right:0.8rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--ink-light);">👁️</button>
 </div>
         </div>
         <div class="auth-err" id="signup-err"></div>
-        <button class="auth-btn" id="signup-btn" onclick="doSignup()">Create Account</button>
+        <button type="submit" class="auth-btn" id="signup-btn">Create Account</button>
         <div class="auth-switch">Already have an account? <span onclick="switchAuthTab('login')">Log in</span></div>
-      </div>
+      </form>
 
       <!-- FORGOT PASSWORD FORM -->
       <div id="auth-forgot-form" style="display:none;">
@@ -111,14 +111,14 @@
         <div class="auth-field">
           <label class="auth-label">New Password</label>
           <div style="position:relative;">
-            <input type="password" class="auth-input" id="reset-pass" placeholder="Min 6 characters" onkeydown="if(event.key==='Enter')doResetPassword()" style="padding-right:2.8rem;">
+            <input type="password" class="auth-input" id="reset-pass" autocomplete="new-password" placeholder="Min 6 characters" onkeydown="if(event.key==='Enter')doResetPassword()" style="padding-right:2.8rem;">
             <button type="button" onclick="togglePass('reset-pass',this)" style="position:absolute;right:0.8rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--ink-light);">👁️</button>
           </div>
         </div>
         <div class="auth-field">
           <label class="auth-label">Confirm Password</label>
           <div style="position:relative;">
-            <input type="password" class="auth-input" id="reset-pass-confirm" placeholder="Repeat password" onkeydown="if(event.key==='Enter')doResetPassword()" style="padding-right:2.8rem;">
+            <input type="password" class="auth-input" id="reset-pass-confirm" autocomplete="new-password" placeholder="Repeat password" onkeydown="if(event.key==='Enter')doResetPassword()" style="padding-right:2.8rem;">
             <button type="button" onclick="togglePass('reset-pass-confirm',this)" style="position:absolute;right:0.8rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--ink-light);">👁️</button>
           </div>
         </div>

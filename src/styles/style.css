@@ -2310,21 +2310,18 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
   margin-left:0.25rem;
 }
 .lp-sample-cards{
-  display:flex;justify-content:safe center;
+  display:flex;justify-content:center;
+  /* Every store visible at once: cards wrap onto new rows */
+  flex-wrap:wrap;
   gap:0.9rem;
   margin-top:1.1rem;
   width:100%;max-width:100%;
-  /* All stores in one row: swipe sideways when they don't fit */
-  overflow-x:auto;scroll-snap-type:x proximity;
-  padding:0.3rem 0.2rem 0.6rem;
-  scrollbar-width:thin;
 }
 .lp-sample-card{
   display:flex;flex-direction:column;
   align-items:center;justify-content:center;
   gap:0.6rem;
   flex:0 0 130px;min-width:0;min-height:44px;
-  scroll-snap-align:start;
   padding:1rem 0.6rem;
   background:rgba(255,255,255,0.05);
   border:1px solid rgba(255,255,255,0.12);
@@ -2391,8 +2388,9 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
   .lp-explore{margin:0;}
   .lp-btn-explore{min-height:44px;padding:clamp(0.5rem,1.4svh,0.8rem) 1.6rem;}
   .lp-explore-cap{margin-top:clamp(0.3rem,1svh,0.8rem);}
-  .lp-sample-cards{margin-top:clamp(0.4rem,1.4svh,1.1rem);gap:0.75rem;}
+  .lp-sample-cards{margin-top:clamp(0.4rem,1.4svh,1.1rem);gap:0.6rem;}
   .lp-sample-card{
+    flex-basis:calc((100% - 1.2rem) / 3); /* 3 per row on phones */
     padding:clamp(0.4rem,1.5svh,1rem) 0.5rem;
     gap:clamp(0.3rem,0.9svh,0.6rem);
   }

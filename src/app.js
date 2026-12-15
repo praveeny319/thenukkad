@@ -324,7 +324,7 @@ async function loadSampleStoreCards() {
       if (r.logo_url) {
         const img = new Image();
         img.alt = name;
-        img.loading = 'lazy';
+        // Not lazy: a lazy image that isn't on the page yet may never load
         img.onload = () => { logoEl.textContent = ''; logoEl.appendChild(img); };
         img.src = safeUrl(r.logo_url)
           .replace(/&amp;/g, '&').replace(/&#39;/g, '%27');
