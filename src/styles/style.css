@@ -40,11 +40,12 @@
   --hero-bg:#0E0B09;
   --nav-bg:rgba(14,11,9,0.85);
 }
-:root[data-theme="dark"] body{
-  background:
-    radial-gradient(ellipse 70% 40% at 100% 0%,rgba(255,138,61,0.10),transparent 70%),
-    var(--paper);
-  background-attachment:fixed;
+:root[data-theme="dark"] body{background:var(--paper);}
+/* Corner glow on its own fixed layer: background-attachment:fixed made
+   the browser repaint the whole page on every scroll frame (laggy) */
+:root[data-theme="dark"] body::before{
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 70% 40% at 100% 0%,rgba(255,138,61,0.10),transparent 70%);
 }
 :root[data-theme="dark"] #toast{background:#F5EFE9;color:#0E0B09;}
 
@@ -2326,14 +2327,13 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
   background:rgba(255,255,255,0.05);
   border:1px solid rgba(255,255,255,0.12);
   border-radius:16px;
-  box-shadow:0 6px 20px rgba(0,0,0,0.25);
+  box-shadow:0 3px 10px rgba(0,0,0,0.22); /* light: 11 cards */
   text-decoration:none;cursor:pointer;
-  transition:transform 0.2s,box-shadow 0.2s,border-color 0.2s;
+  transition:transform 0.2s,border-color 0.2s;
 }
 .lp-sample-card:hover{
   transform:translateY(-4px);
   border-color:rgba(200,144,42,0.5);
-  box-shadow:0 12px 28px rgba(0,0,0,0.35);
 }
 .lp-sample-logo{
   width:64px;height:64px;border-radius:50%;
