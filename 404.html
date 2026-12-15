@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nukkad — Built for the way India sells</title>
+<meta property="og:title" content="Nukkad — Your Store. Your Link.">
+<meta property="og:description"
+      content="Built for the way India sells.
+      Free store. One link. Orders on WhatsApp.">
+<link rel="icon" type="image/png" href="/logo.png">
+<script>
+  // GitHub Pages serves this page for any unknown path.
+  // Short store links (thenukkad.store/sutkala) are not real
+  // files, so they land here: hand them to the app as
+  // /?store=sutkala. The app shows /sutkala again.
+  (function () {
+    var parts = location.pathname.split('/').filter(Boolean);
+    var target = '/';
+    if (parts.length === 1 && /^[a-z0-9_-]+$/i.test(parts[0])) {
+      var extra = location.search ? '&' + location.search.slice(1) : '';
+      target = '/?store=' + parts[0].toLowerCase() + extra + location.hash;
+    }
+    location.replace(target);
+  })();
+</script>
+</head>
+<body style="font-family:sans-serif;text-align:center;padding:3rem 1rem;">
+  <p>Opening Nukkad… <a href="/">Go to Nukkad</a></p>
+</body>
+</html>

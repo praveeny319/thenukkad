@@ -21,6 +21,15 @@ function adminIsOwner(handle) {
 // ═══════════════════════════════════
 const PROXY_BASE = 'https://thenukkad.store/api';
 
+// Short store link: thenukkad.store/<handle>
+// (404.html forwards it to /?store=<handle>)
+function storeLink(handle) {
+  return window.location.origin + '/' + handle;
+}
+
+// Paths that are real on the site, so they can't be store links
+const RESERVED_HANDLES = ['api', 'src', 'supabase', 'dev', 'admin', 'index', 'www'];
+
 async function proxyFetch(path) {
   const res = await fetch(PROXY_BASE + path, {
     method: 'GET',
@@ -277,34 +286,50 @@ let productImageFiles = {}; // { prodId: File }
 // ═══════════════════════════════════
 // INIT
 // ═══════════════════════════════════
-// Landing page sample-store cards: fetch logo + name once, never blocks render
+// Landing page sample-store cards: every live store, so Praveen can
+// demo any of them without logging in. Fetched once, never blocks render;
+// the two cards in home.html stay if the fetch fails.
 async function loadSampleStoreCards() {
   try {
     const rows = await proxyFetch(
-      '/rest/v1/stores?handle=in.(hotheadz,eatfit)' +
-      '&select=handle,brand_name,logo_url');
+      '/rest/v1/stores?select=handle,brand_name,logo_url,deleted_at,products(count)');
     if (!Array.isArray(rows)) return;
-    rows.forEach(r => {
-      const card = document.querySelector(
-        '.lp-sample-card[data-handle="' + r.handle + '"]');
-      if (!card) return;
-      const nameEl = card.querySelector('.lp-sample-name');
-      const logoEl = card.querySelector('.lp-sample-logo');
-      if (r.brand_name) {
-        nameEl.textContent = r.brand_name;
-        if (!r.logo_url) logoEl.textContent =
-          r.brand_name.trim().charAt(0).toUpperCase();
-      }
+    const live = rows.filter(r => r.handle && !r.deleted_at);
+    if (!live.length) return;
+    // Biggest stores first: the best ones to show
+    const count = r => (r.products && r.products[0] && r.products[0].count) || 0;
+    live.sort((a, b) => count(b) - count(a));
+    const wrap = document.getElementById('lp-sample-cards');
+    if (!wrap) return;
+    wrap.textContent = '';
+    live.forEach(r => {
+      const name = r.brand_name || r.handle;
+      const card = document.createElement('a');
+      card.className = 'lp-sample-card';
+      card.dataset.handle = r.handle;
+      card.href = '/?store=' + encodeURIComponent(r.handle);
+      card.addEventListener('click', e => {
+        e.preventDefault();
+        ensureStoreLoaded(r.handle)
+          .then(st => { if (st) openStore(r.handle); else showToast('Store not found'); })
+          .catch(() => showToast('Could not load store'));
+      });
+      const logoEl = document.createElement('span');
+      logoEl.className = 'lp-sample-logo';
+      logoEl.textContent = [...name.trim()][0]?.toUpperCase() || '?';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'lp-sample-name';
+      nameEl.textContent = name;
+      card.append(logoEl, nameEl);
       if (r.logo_url) {
         const img = new Image();
-        img.alt = r.brand_name || '';
-        img.onload = () => {
-          logoEl.textContent = '';
-          logoEl.appendChild(img);
-        };
+        img.alt = name;
+        img.loading = 'lazy';
+        img.onload = () => { logoEl.textContent = ''; logoEl.appendChild(img); };
         img.src = safeUrl(r.logo_url)
           .replace(/&amp;/g, '&').replace(/&#39;/g, '%27');
       }
+      wrap.appendChild(card);
     });
   } catch (e) {
     console.warn('Sample stores:', e);
@@ -618,18 +643,12 @@ async function loadStores() {
     const { data: storesData, error } =
       await Promise.race([fetchReq, timeout]);
     if (error) throw error;
-    const dbHandles = (storesData || [])
-      .map(s => s.handle);
-    const seedsToShow = SEEDS.filter(
-      s => !dbHandles.includes(s.handle));
-    allStores = [
-      // Deleted stores only reach the admin; they belong in the admin panel
-      ...(storesData || []).filter(s => !s.deleted_at),
-      ...seedsToShow
-    ];
+    // Real stores only: Explore is public, so no demo (SEEDS) stores.
+    // Deleted stores only reach the admin; they belong in the admin panel
+    allStores = (storesData || []).filter(s => !s.deleted_at);
   } catch(e) {
     console.error('Supabase load error:', e);
-    allStores = [...SEEDS];
+    allStores = []; // never show demo stores as if they were real
   }
   filteredStores = [...allStores];
   renderMarket(filteredStores);
@@ -646,7 +665,7 @@ function showPg(name) {
     localStorage.setItem('nukkad_last_page',
       JSON.stringify({ page: name }));
   }
-  history.pushState({page: name}, '', '?page=' + name);  // ← ADDED THIS
+  history.pushState({page: name}, '', '/?page=' + name);  // ← ADDED THIS
   document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
   document.getElementById('pg-' + name).classList.add('on');
   document.getElementById('bottom-nav').style.display = name === 'create' ? 'none' : 'flex';
@@ -844,7 +863,7 @@ function renderMarket(stores) {
   grid.innerHTML = stores.map(s => {
     const bgColors = BG[s.bg_idx ?? 0];
     const bg = `linear-gradient(145deg, ${bgColors[0]}, ${bgColors[1]}, ${bgColors[2]}, ${bgColors[3]})`;
-    const n = (s.products || []).length;
+    const n = (s.products || []).filter(p => !p.is_hidden).length;
     return `<div class="store-card" onclick="openStore(${jsArg(s.handle)})">
       <div class="sc-cover" style="background:${bg}"><div class="sc-avatar">${s.logo_url ? `<img src="${safeUrl(s.logo_url)}" alt="${esc(s.brand_name)}" loading="lazy">` : esc(s.emoji)}</div></div>
       <div class="sc-body">
@@ -873,12 +892,14 @@ function doFilter(cat, el) {
 function doSearch() {
   const q = document.getElementById('search-inp').value.trim().toLowerCase();
   if (!q) { filteredStores = [...allStores]; renderMarket(filteredStores); return; }
-  filteredStores = allStores.filter(s =>
-    s.brand_name.toLowerCase().includes(q) ||
-    s.tagline.toLowerCase().includes(q) ||
-    s.category.toLowerCase().includes(q) ||
-    (s.products||[]).some(p => p.name.toLowerCase().includes(q))
-  );
+  // Every word must match somewhere: "cake thane" finds a Thane baker
+  const words = q.split(/\s+/);
+  filteredStores = allStores.filter(s => {
+    const text = [s.brand_name, s.handle, s.tagline, s.category, s.city,
+      ...(s.products || []).filter(p => !p.is_hidden).map(p => p.name)]
+      .filter(Boolean).join(' ').toLowerCase();
+    return words.every(w => text.includes(w));
+  });
   renderMarket(filteredStores);
 }
 
@@ -1091,7 +1112,7 @@ async function openStore(handle) {
   if (_eqProd) _eqProd.value = '';
   if (_eqNote) _eqNote.value = '';
 
-  history.pushState({page:'store', store: handle}, '', `?page=store&store=${handle}`);
+  history.pushState({page:'store', store: handle}, '', `/${handle}`);
   document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
   document.getElementById('pg-store').classList.add('on');
   document.getElementById('bottom-nav').style.display = 'flex';
@@ -2551,12 +2572,10 @@ async function generateStoryCard() {
   const ctx = canvas.getContext('2d');
 
   // Generate QR first
-  const storeUrl = window.location.origin +
-    window.location.pathname +
-    '?store=' + (curStore?.handle || '');
+  const storeUrl = storeLink(curStore?.handle || '');
 
   const productUrl = _storyCardProduct?.id
-    ? storeUrl + '&product=' + _storyCardProduct.id
+    ? storeUrl + '?product=' + _storyCardProduct.id
     : storeUrl;
 
   const qrUrl = _storyCardType === 'product'
@@ -3021,7 +3040,7 @@ function downloadStoryCard() {
 
 function copyStoreLink() {
   if (!curStore) return;
-  const link = window.location.origin + window.location.pathname + '?store=' + curStore.handle;
+  const link = storeLink(curStore.handle);
   navigator.clipboard?.writeText(link).catch(() => {});
   showToast('Store link copied! 🔗');
 }
@@ -3380,7 +3399,7 @@ function openProductDetail(handle, productId) {
   history.pushState(
     {page:'product', store:handle, product:productId},
     '',
-    `?page=store&store=${handle}&product=${productId}`
+    `/${handle}?product=${productId}`
   );
   window.scrollTo(0,0);
 }
@@ -3950,13 +3969,13 @@ function closeEnqSheet() {
 }
 
 function shareStore() {
-  const link = window.location.origin + window.location.pathname + '?store=' + curStore.handle;
+  const link = storeLink(curStore.handle);
   navigator.clipboard?.writeText(link).catch(()=>{});
   showToast('Link copied! 🔗');
 }
 
 function whatsappStore() {
-  const link = window.location.origin + window.location.pathname + '?store=' + curStore.handle;
+  const link = storeLink(curStore.handle);
   const msg = encodeURIComponent(`Hey! Check out ${curStore.brand_name} on Nukkad 🌿\n\n${link}\n\n${curStore.tagline}`);
   openWhatsApp('https://wa.me/?text=' + msg);
 }
@@ -4180,9 +4199,11 @@ function collectProds(){
 function buildPreview(){
   const bgColors=BG[NS.bg_idx];
   const bg=`linear-gradient(135deg, ${bgColors[0]}, ${bgColors[1]}, ${bgColors[2]}, ${bgColors[3]})`;
-  let h=NS.brand_name.toLowerCase().replace(/[^a-z0-9]/g,'');
-  // Non-Latin brand names (e.g. Marathi) clean to '' — fall back to a stable generated handle
+  let h=handleFromName(NS.brand_name);
+  // Names in other scripts clean to '' — fall back to a stable generated handle
   if(!h) h=NS.handle||('store'+Math.random().toString(36).slice(2,8));
+  // Can't share a link with a real site path (e.g. /api)
+  if(RESERVED_HANDLES.includes(h)) h=h+'store';
   NS.handle=h;
   const prodsH=NSProducts.map(p=>`
     <div class="pv-prod">
@@ -4214,10 +4235,49 @@ function buildPreview(){
           <div style="font-size:0.68rem;color:var(--ink-light);margin-bottom:0.12rem">Your store link</div>
           <div class="pv-link-text">thenukkad.store/${h}</div>
         </div>
-        <button class="pv-copy" onclick="navigator.clipboard?.writeText('https://thenukkad.store/?store=${h}');showToast('Copied! 🔗')">Copy</button>
+        <button class="pv-copy" onclick="navigator.clipboard?.writeText(storeLink('${h}'));showToast('Copied! 🔗')">Copy</button>
       </div>
       <p style="font-size:0.76rem;color:var(--ink-light);text-align:center">Happy with it? Hit Publish to go live 🚀</p>
     </div>`;
+}
+
+// ─── STORE LINK FROM NAME ───
+// Hindi/Marathi (Devanagari) and Gujarati letters → English letters,
+// so "सुतकला" gives thenukkad.store/sutakala, not a random code
+const DEVA_CONS = {'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'n','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'n',
+  'ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n',
+  'प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','ळ':'l','व':'v',
+  'श':'sh','ष':'sh','स':'s','ह':'h'};
+const DEVA_VOWEL = {'अ':'a','आ':'a','इ':'i','ई':'i','उ':'u','ऊ':'u','ऋ':'ri','ए':'e','ऐ':'ai',
+  'ओ':'o','औ':'au','ऑ':'o','ा':'a','ि':'i','ी':'i','ु':'u','ू':'u','ृ':'ri','े':'e','ै':'ai',
+  'ो':'o','ौ':'au','ॉ':'o','ं':'n','ँ':'n','ः':'h'};
+function transliterateIndic(text) {
+  // Gujarati sits 0x180 above Devanagari in the same order
+  const chars = [...text.normalize('NFC')].map(c => {
+    const code = c.charCodeAt(0);
+    return code >= 0x0A80 && code <= 0x0AFF ? String.fromCharCode(code - 0x180) : c;
+  }).filter(c => c !== '\u093C'); // nukta
+  let out = '';
+  chars.forEach((c, i) => {
+    if (DEVA_CONS[c]) {
+      out += DEVA_CONS[c];
+      const next = chars[i + 1];
+      // Inherent "a" unless a vowel sign or halant follows, or the word ends
+      if (next && (DEVA_CONS[next] || 'ंँः'.includes(next))) out += 'a';
+    } else if (DEVA_VOWEL[c]) {
+      out += DEVA_VOWEL[c];
+    } else if (c >= '\u0966' && c <= '\u096F') {
+      out += c.charCodeAt(0) - 0x966; // Devanagari digits
+    } else if (c !== '\u094D') {
+      out += c;
+    }
+  });
+  return out;
+}
+function handleFromName(name) {
+  return transliterateIndic(name || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // é → e
+    .toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 // ─── PUBLISH ───
@@ -4227,10 +4287,14 @@ async function publish(){
   btn.innerHTML = '<span class="spin"></span> Publishing...';
 
   try {
-    // Check handle uniqueness
-    const { data: existing } = await sb.from('stores').select('handle').eq('handle', NS.handle).single();
-    if (existing) {
-      NS.handle = NS.handle + '_' + Date.now().toString(36).slice(-4);
+    // Name taken? Use the next free number: sutkala2, sutkala3, ...
+    const { data: taken } = await sb.from('stores').select('handle')
+      .like('handle', NS.handle + '%');
+    const used = new Set((taken || []).map(r => r.handle));
+    if (used.has(NS.handle)) {
+      let n = 2;
+      while (used.has(NS.handle + n)) n++;
+      NS.handle = NS.handle + n;
     }
 
     // Insert store
@@ -4304,12 +4368,12 @@ async function publish(){
 }
 
 function copySuccessLink(){
-  const url = window.location.origin + window.location.pathname + '?store=' + NS.handle;
+  const url = storeLink(NS.handle);
   navigator.clipboard?.writeText(url).catch(()=>{});
   showToast('Link copied! 🔗');
 }
 function successWA(){
-  const url = window.location.origin + window.location.pathname + '?store=' + NS.handle;
+  const url = storeLink(NS.handle);
   const msg=encodeURIComponent(`Hey! I just created my store on Nukkad 🌿\n\nShop here: ${url}\n\n${NS.tagline}`);
   openWhatsApp('https://wa.me/?text='+msg);
 }
@@ -4880,7 +4944,7 @@ async function showQR() {
     showToast('QR could not be loaded, check your connection');
     return;
   }
-  const url = window.location.origin + window.location.pathname + '?store=' + handle;
+  const url = storeLink(handle);
   document.getElementById('qr-url-label').textContent = url;
   document.getElementById('qr-canvas').innerHTML = '';
   new QRCode(document.getElementById('qr-canvas'), {
@@ -5292,7 +5356,7 @@ async function logOut() {
   USER = { name:'', email:'', phone:'', area:'', city:'' };
   closePanel();
   showToast('Logged out successfully');
-  history.replaceState({page:'home'}, '', '?page=home');
+  history.replaceState({page:'home'}, '', '/?page=home');
   showPg('home');
 }
 

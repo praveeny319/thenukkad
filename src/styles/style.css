@@ -2310,16 +2310,21 @@ body:has(#product-detail.open) #cart-fab{z-index:360;bottom:112px;}
   margin-left:0.25rem;
 }
 .lp-sample-cards{
-  display:flex;justify-content:center;
+  display:flex;justify-content:safe center;
   gap:0.9rem;
   margin-top:1.1rem;
   width:100%;max-width:100%;
+  /* All stores in one row: swipe sideways when they don't fit */
+  overflow-x:auto;scroll-snap-type:x proximity;
+  padding:0.3rem 0.2rem 0.6rem;
+  scrollbar-width:thin;
 }
 .lp-sample-card{
   display:flex;flex-direction:column;
   align-items:center;justify-content:center;
   gap:0.6rem;
-  flex:0 1 150px;min-width:0;min-height:44px;
+  flex:0 0 130px;min-width:0;min-height:44px;
+  scroll-snap-align:start;
   padding:1rem 0.6rem;
   background:rgba(255,255,255,0.05);
   border:1px solid rgba(255,255,255,0.12);
